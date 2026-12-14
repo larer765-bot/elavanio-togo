@@ -1,0 +1,23 @@
+Important pour ELAVANIO TOGO : L'application doit être conçue de manière **100 % modulaire et évolutive (paramétrable depuis l'interface par la DG Martine)** afin que nous puissions ajouter facilement de nouveaux types de crédits, de nouvelles règles et de nouveaux modules au fur et à mesure de notre croissance, sans modifier le code source.
+
+### 1. Gestion des différents types de crédits (Catalogue paramétrable)
+Dans le module **"Produits Financiers > Crédits & Taux"**, la DG (Martine) doit pouvoir **créer, modifier ou activer/désactiver** différents produits de crédit avec leurs propres règles :
+- **Crédit Tontine / Épargne Journalière** : lié au livret 31 cases (ex. accès après X jours de cotisation régulière, plafond proportionnel à l'épargne).
+- **Crédit Commerce / Fonds de roulement** : remboursement journalier, hebdomadaire ou mensuel pour commerçants et revendeurs.
+- **Crédit Artisan / Équipement** : financement de matériel ou d'atelier avec différé possible.
+- **Crédit Groupe Solidaire** : prêt accordé à un groupe avec caution mutuelle entre membres.
+- **Crédit Scolaire / Urgence** : montant court terme à déblocage rapide après avis terrain.
+- **Bouton "+ Nouveau type de crédit"** permettant à la DG de définir pour chaque futur produit :
+  - Nom du produit de crédit
+  - Montant minimum et maximum (FCFA)
+  - Taux d'intérêt (%) et mode de calcul (fixe ou dégressif)
+  - Fréquence de remboursement (Journalière, Hebdomadaire, Bimensuelle, Mensuelle)
+  - Durée (en jours, semaines ou mois)
+  - Conditions d'éligibilité (ex. épargne préalable obligatoire en %, caution obligatoire, enquête terrain obligatoire).
+
+### 2. Architecture extensible ("Au fur et à mesure")
+Structure le code et la base de données pour que l'ajout futur de fonctionnalités se fasse sans casser l'existant :
+- **Agents & Zones dynamiques** : Pouvoir ajouter plus tard un 3e ou 4e agent terrain et de nouvelles zones (en plus de Bauris et Christauble) directement depuis le menu *Administration > Organigramme / Agents*.
+- **Champs personnalisables & Documents** : Possibilité d'ajouter de nouvelles pièces justificatives ou garanties dans le dossier KYC et l'enquête terrain.
+- **Notifications & Mobile Money** : Prévoir une architecture prête à accueillir plus tard les rappels SMS/WhatsApp automatiques et l'intégration API Moov Money / Mixx by Yas.
+- **Tableaux & Paramètres en base de données** : Ne mets pas les taux d'intérêt, les durées ou les types de crédits en dur dans le code ; stocke-les dans une table `loan_products` (et dans le state/localStorage pour la démo) afin que toute modification faite dans *Paramétrage / Produits Financiers* s'applique immédiatement lors d'une nouvelle demande de crédit.

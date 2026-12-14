@@ -1,0 +1,402 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  Activity,
+  Bell,
+  BookOpenCheck,
+  Building2,
+  ClipboardCheck,
+  Coins,
+  FileText,
+  HelpCircle,
+  Landmark,
+  LayoutDashboard,
+  MapPin,
+  Menu,
+  RotateCcw,
+  Settings,
+  Shield,
+  ShieldCheck,
+  UserCheck,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { useElavanio } from '@/context/ElavanioContext';
+import type { ModuleKey } from '@/types/elavanio';
+
+export type NavSectionKey =
+  | 'dashboard'
+  | 'clients'
+  | 'products'
+  | 'tontine'
+  | 'loans'
+  | 'agents_zones'
+  | 'hr_employees'
+  | 'permissions'
+  | 'validation_policies'
+  | 'logs'
+  | 'settings';
+
+interface NavItem {
+  key: NavSectionKey;
+  moduleKey: ModuleKey;
+  label: string;
+  badge?: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+interface NavGroup {
+  heading?: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    items: [
+      { key: 'dashboard', moduleKey: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+    ],
+  },
+  {
+    heading: 'OPÉRATIONS MÉTIER',
+    items: [
+      { key: 'clients', moduleKey: 'clients', label: 'Gestion des Clients', icon: Users },
+      { key: 'products', moduleKey: 'products', label: 'Produits Financiers', icon: Landmark },
+      { key: 'tontine', moduleKey: 'tontine', label: 'Tontine (Livret 31 cases)', icon: Wallet },
+      { key: 'loans', moduleKey: 'loans', label: 'Octroi de Crédit', badge: 'En cadrage', icon: Coins },
+      { key: 'agents_zones', moduleKey: 'agents_zones', label: 'Agences & Zones Terrain', icon: MapPin },
+    ],
+  },
+  {
+    heading: 'ADMINISTRATION',
+    items: [
+      { key: 'hr_employees', moduleKey: 'hr_employees', label: 'Organigramme & Employés', icon: UserCheck },
+      { key: 'permissions', moduleKey: 'permissions', label: 'Profils & Permissions', icon: ShieldCheck },
+    ],
+  },
+  {
+    heading: 'PARAMÈTRES & SYSTÈME',
+    items: [
+      {
+        key: 'validation_policies',
+        moduleKey: 'validation_policies',
+        label: 'Décisions & Zones d’ombre',
+        icon: ClipboardCheck,
+      },
+      { key: 'logs', moduleKey: 'logs', label: 'Journal (Logs)', icon: FileText },
+      { key: 'settings', moduleKey: 'settings', label: 'Paramétrage & Connecteurs', icon: Settings },
+    ],
+  },
+];
+
+interface AppShellProps {
+  activeNav: NavSectionKey;
+  onSelectNav: (nav: NavSectionKey) => void;
+  children: React.ReactNode;
+}
+
+export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
+  const {
+    state,
+    currentUser,
+    currentRole,
+    isCurrentUserFullAccess,
+    can,
+    switchCurrentEmployee,
+    resetDemoData,
+  } = useElavanio();
+
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  const activeEmployees = state.employees.filter((e) => e.status === 'ACTIF');
+  const unresolvedGreyAreas = state.greyAreas.filter((g) => !g.resolved).length;
+  const pendingLoans = state.loans.filter(
+    (l) => l.status === 'EN_ATTENTE_VALIDATION' || l.status === 'ENQUETE_TERRAIN'
+  ).length;
+  const alertsCount = unresolvedGreyAreas + pendingLoans;
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-[#163156] text-slate-100 select-none">
+      {/* Brand header */}
+      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#F5A524] to-[#d97706] shadow-md">
+          <Building2 className="h-5 w-5 text-white" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold tracking-wide text-white">ELAVANIO TOGO</p>
+          <p className="truncate text-[11px] text-sky-200/80">Microfinance Modulaire</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(false)}
+          className="rounded-lg p-1 text-slate-300 hover:bg-white/10 lg:hidden"
+          aria-label="Fermer le menu"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Navigation */}
+      <nav className="sidebar-scroll flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
+        {NAV_GROUPS.map((group, gIdx) => {
+          const visibleItems = group.items.filter((item) => can(item.moduleKey, 'view'));
+          if (visibleItems.length === 0) return null;
+
+          return (
+            <div key={gIdx}>
+              {group.heading && (
+                <p className="mb-2 px-3 text-[10px] font-semibold tracking-wider text-sky-200/60 uppercase">
+                  {group.heading}
+                </p>
+              )}
+              <ul className="space-y-1">
+                {visibleItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeNav === item.key;
+                  const dynamicBadge =
+                    item.key === 'validation_policies' && unresolvedGreyAreas > 0
+                      ? `${unresolvedGreyAreas}`
+                      : item.badge;
+
+                  return (
+                    <li key={item.key}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectNav(item.key);
+                          setMobileOpen(false);
+                        }}
+                        className={`relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium transition ${
+                          isActive
+                            ? 'bg-white/12 text-white shadow-sm'
+                            : 'text-slate-200/85 hover:bg-white/8 hover:text-white'
+                        }`}
+                      >
+                        {isActive && (
+                          <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-[#F5A524]" />
+                        )}
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
+                            isActive ? 'text-[#F5A524]' : 'text-sky-200/80'
+                          }`}
+                        />
+                        <span className="flex-1 truncate">{item.label}</span>
+                        {dynamicBadge && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              item.key === 'validation_policies'
+                                ? 'bg-[#F5A524]/20 text-[#fbbf24]'
+                                : 'bg-emerald-500/20 text-emerald-300'
+                            }`}
+                          >
+                            {dynamicBadge}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Bottom user summary */}
+      <div className="border-t border-white/10 p-3">
+        <div className="rounded-xl bg-white/8 p-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5A524] text-xs font-bold text-[#0F2757]">
+              {currentUser?.fullName.slice(0, 2).toUpperCase() ?? 'EL'}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-white">
+                {currentUser?.fullName ?? 'Utilisateur'}
+              </p>
+              <p className="truncate text-[11px] text-sky-200/80">
+                {isCurrentUserFullAccess
+                  ? 'Accès Total (Super Admin)'
+                  : currentRole?.name ?? 'Profil'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-[#f3f4f5]">
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 lg:block">{sidebarContent}</aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-slate-950/60"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw]">{sidebarContent}</aside>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Topbar */}
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 shadow-xs lg:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
+              aria-label="Ouvrir le menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div>
+              <h1 className="text-sm font-bold text-[#0F2757] sm:text-base">
+                Solution de Gestion des Opérations de Microfinance
+              </h1>
+              <p className="hidden text-xs text-slate-500 sm:block">
+                ELAVANIO TOGO — Architecture modulaire paramétrable (aucune règle figée dans le code)
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Simulateur d'utilisateur connecté */}
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+              <Shield className="h-4 w-4 text-[#163156]" />
+              <label htmlFor="session-switcher" className="hidden text-xs font-medium text-slate-500 md:inline">
+                Vue active :
+              </label>
+              <select
+                id="session-switcher"
+                value={currentUser?.id ?? ''}
+                onChange={(e) => switchCurrentEmployee(e.target.value)}
+                className="bg-transparent text-xs font-semibold text-[#0F2757] outline-none"
+              >
+                {activeEmployees.map((emp) => {
+                  const role = state.roles.find((r) => r.id === emp.roleId);
+                  return (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.fullName} — {emp.allAccessOverride || role?.allAccess ? 'Accès Total' : role?.name}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            {/* Notifications */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((v) => !v)}
+                className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                title="Notifications & alertes"
+              >
+                <Bell className="h-4 w-4" />
+                {alertsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F5A524] px-1 text-[10px] font-bold text-[#0F2757]">
+                    {alertsCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+                  <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
+                    <span className="text-xs font-bold text-[#0F2757]">
+                      Alertes & Suivi ({alertsCount})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setNotifOpen(false)}
+                      className="text-xs text-slate-400 hover:text-slate-600"
+                    >
+                      Fermer
+                    </button>
+                  </div>
+                  <div className="space-y-2 text-xs">
+                    {pendingLoans > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectNav('loans');
+                          setNotifOpen(false);
+                        }}
+                        className="flex w-full items-start gap-2 rounded-lg bg-amber-50 p-2 text-left hover:bg-amber-100"
+                      >
+                        <Activity className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <div>
+                          <p className="font-semibold text-amber-900">
+                            {pendingLoans} dossier(s) de crédit en cours
+                          </p>
+                          <p className="text-amber-700">Enquête terrain ou validation DG requise.</p>
+                        </div>
+                      </button>
+                    )}
+                    {unresolvedGreyAreas > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectNav('validation_policies');
+                          setNotifOpen(false);
+                        }}
+                        className="flex w-full items-start gap-2 rounded-lg bg-sky-50 p-2 text-left hover:bg-sky-100"
+                      >
+                        <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+                        <div>
+                          <p className="font-semibold text-sky-900">
+                            {unresolvedGreyAreas} zone(s) d’ombre à éclaircir
+                          </p>
+                          <p className="text-sky-700">
+                            Cliquez pour consulter les questions de cadrage Crédit & Décisions.
+                          </p>
+                        </div>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectNav('logs');
+                        setNotifOpen(false);
+                      }}
+                      className="flex w-full items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-medium text-slate-600 hover:bg-slate-50"
+                    >
+                      <BookOpenCheck className="h-3.5 w-3.5" />
+                      Voir le journal complet
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Reset demo */}
+            <button
+              type="button"
+              onClick={resetDemoData}
+              className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              title="Réinitialiser les données de démonstration"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Réinit. démo</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Page Body */}
+        <main className="flex-1 p-4 lg:p-6">{children}</main>
+
+        {/* Footer */}
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-6 py-3 text-xs text-slate-500">
+          <span>ELAVANIO TOGO — Socle Modulaire v1 (Stockage local prêt pour PostgreSQL / Supabase)</span>
+          <span>Connecteurs prêts : Moov Money · Mixx by Yas · SMS / WhatsApp</span>
+        </footer>
+      </div>
+    </div>
+  );
+}
