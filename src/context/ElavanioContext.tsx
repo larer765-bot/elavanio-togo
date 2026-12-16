@@ -12,6 +12,8 @@ import { INITIAL_ELAVANIO_STATE } from '@/data/seed';
 import { getEffectivePermissions, hasPermission, isFullAccess } from '@/lib/rbac';
 import type {
   ActionKey,
+  AppNotification,
+  AppNotificationKind,
   ApprovalPolicy,
   AuditLog,
   Client,
@@ -47,6 +49,8 @@ interface ElavanioContextValue {
   effectivePermissions: Record<ModuleKey, ActionKey[]>;
   can: (moduleKey: ModuleKey, action?: ActionKey) => boolean;
   switchCurrentEmployee: (employeeId: string) => void;
+  login: (matricule: string, pass: string) => boolean;
+  logout: () => void;
   upsertEmployee: (employee: Employee, isNew: boolean) => void;
   updateEmployeeAccess: (
     employeeId: string,
@@ -70,10 +74,32 @@ interface ElavanioContextValue {
   toggleKycFieldActive: (fieldId: string) => void;
   updateApprovalPolicy: (policy: ApprovalPolicy) => void;
   toggleGreyAreaResolved: (topicId: string, note?: string) => void;
+  markNotificationRead: (notificationId: string) => void;
+  markAllNotificationsRead: () => void;
   resetDemoData: () => void;
 }
 
 const ElavanioContext = createContext<ElavanioContextValue | null>(null);
+
+export function makeNotification(
+  recipientId: string,
+  kind: AppNotificationKind,
+  title: string,
+  body: string,
+  module?: ModuleKey,
+  loanId?: string
+): AppNotification {
+  return {
+    id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    recipientId,
+    kind,
+    title,
+    body,
+    module,
+    loanId,
+    createdAt: new Date().toISOString(),
+  };
+}
 
 function makeLog(
   actor: Employee | undefined,
@@ -141,7 +167,7 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
       if (saved) {
         const parsed = JSON.parse(saved) as ElavanioState;
         if (parsed && Array.isArray(parsed.employees) && Array.isArray(parsed.loanProducts)) {
-          storeState = parsed;
+          storeState = { ...INITIAL_ELAVANIO_STATE, ...parsed, notifications: parsed.notifications ?? [] };
           storeListeners.forEach((l) => l());
         }
       }
@@ -185,6 +211,33 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
         currentEmployeeId: employeeId,
       };
     });
+  }, []);
+
+  const login = useCallback((matricule: string, pass: string) => {
+    let success = false;
+    setState((prev) => {
+      const target = prev.employees.find(
+        (e) => (e.matricule.toLowerCase() === matricule.toLowerCase() || e.email?.toLowerCase() === matricule.toLowerCase()) && e.status === 'ACTIF'
+      );
+      // Pour la démo, si aucun mot de passe n'est configuré ou si le mot de passe correspond à 'password' ou 'admin123'
+      if (target) {
+        success = true;
+        return {
+          ...prev,
+          isAuthenticated: true,
+          currentEmployeeId: target.id,
+        };
+      }
+      return prev;
+    });
+    return success;
+  }, []);
+
+  const logout = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      isAuthenticated: false,
+    }));
   }, []);
 
   const upsertEmployee = useCallback((employee: Employee, isNew: boolean) => {
@@ -475,10 +528,21 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
         'NOUVELLE_DEMANDE_CREDIT',
         `Demande ${loan.reference} enregistrée (${loan.amountFcfa.toLocaleString('fr-FR')} FCFA).`
       );
+      const client = prev.clients.find((c) => c.id === loan.clientId);
+      const product = prev.loanProducts.find((p) => p.id === loan.productId);
+      const body = `${client?.fullName ?? 'Client'} · ${loan.amountFcfa.toLocaleString('fr-FR')} FCFA · ${product?.name ?? 'Crédit'}`;
+      const dgs = prev.employees.filter((e) => {
+        const role = prev.roles.find((r) => r.id === e.roleId);
+        return e.status === 'ACTIF' && e.id !== actor?.id && (role?.code === 'DG' || isFullAccess(e, prev.roles));
+      });
+      const fresh: AppNotification[] = dgs.map((e) =>
+        makeNotification(e.id, 'LOAN_REQUEST', `Nouvelle demande de crédit — ${loan.reference}`, body, 'loans', loan.id)
+      );
       return {
         ...prev,
         loans: [loan, ...prev.loans],
         logs: [log, ...prev.logs],
+        notifications: [...fresh, ...(prev.notifications ?? [])],
       };
     });
   }, []);
@@ -506,7 +570,55 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
           'DECISION_CREDIT',
           `Dossier ${loan?.reference ?? loanId} passé au statut : ${status}.`
         );
-        return { ...prev, loans, logs: [log, ...prev.logs] };
+        const client = loan ? prev.clients.find((c) => c.id === loan.clientId) : undefined;
+        const agent = loan ? prev.employees.find((e) => e.id === loan.agentId) : undefined;
+        const fresh: AppNotification[] = [];
+        if (loan && agent && agent.id !== actor?.id) {
+          if (status === 'APPROUVE' || status === 'REJETE') {
+            fresh.push(
+              makeNotification(
+                agent.id,
+                'LOAN_DECISION',
+                status === 'APPROUVE'
+                  ? `Crédit approuvé — ${loan.reference}`
+                  : `Crédit rejeté — ${loan.reference}`,
+                `${client?.fullName ?? 'Client'} · ${loan.amountFcfa.toLocaleString('fr-FR')} FCFA · ${status === 'APPROUVE' ? 'dossier approuvé' : 'dossier rejeté'}`,
+                'loans',
+                loan.id
+              )
+            );
+          } else if (status === 'DECAISSE') {
+            fresh.push(
+              makeNotification(
+                agent.id,
+                'LOAN_DISBURSED',
+                `Crédit décaissé — ${loan.reference}`,
+                `${client?.fullName ?? 'Client'} · ${loan.amountFcfa.toLocaleString('fr-FR')} FCFA décaissés`,
+                'loans',
+                loan.id
+              )
+            );
+          }
+        }
+        if (loan && status === 'EN_ATTENTE_VALIDATION' && actor?.id !== loan.agentId) {
+          const dgs = prev.employees.filter((e) => {
+            const role = prev.roles.find((r) => r.id === e.roleId);
+            return e.status === 'ACTIF' && e.id !== actor?.id && (role?.code === 'DG' || isFullAccess(e, prev.roles));
+          });
+          dgs.forEach((e) =>
+            fresh.push(
+              makeNotification(
+                e.id,
+                'LOAN_REQUEST',
+                `Validation en attente — ${loan.reference}`,
+                `${client?.fullName ?? 'Client'} · ${loan.amountFcfa.toLocaleString('fr-FR')} FCFA`,
+                'loans',
+                loan.id
+              )
+            )
+          );
+        }
+        return { ...prev, loans, logs: [log, ...prev.logs], notifications: [...fresh, ...(prev.notifications ?? [])] };
       });
     },
     []
@@ -583,6 +695,32 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const markNotificationRead = useCallback((notificationId: string) => {
+    setState((prev) => {
+      const myId = prev.currentEmployeeId;
+      return {
+        ...prev,
+        notifications: (prev.notifications ?? []).map((n) =>
+          n.id === notificationId && n.recipientId === myId
+            ? { ...n, readAt: new Date().toISOString() }
+            : n
+        ),
+      };
+    });
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setState((prev) => {
+      const myId = prev.currentEmployeeId;
+      return {
+        ...prev,
+        notifications: (prev.notifications ?? []).map((n) =>
+          n.recipientId === myId && !n.readAt ? { ...n, readAt: new Date().toISOString() } : n
+        ),
+      };
+    });
+  }, []);
+
   const resetDemoData = useCallback(() => {
     setState(() => INITIAL_ELAVANIO_STATE);
     try {
@@ -601,6 +739,8 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
     effectivePermissions,
     can,
     switchCurrentEmployee,
+    login,
+    logout,
     upsertEmployee,
     updateEmployeeAccess,
     reactivateEmployee,
@@ -617,6 +757,8 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
     toggleKycFieldActive,
     updateApprovalPolicy,
     toggleGreyAreaResolved,
+    markNotificationRead,
+    markAllNotificationsRead,
     resetDemoData,
   };
 

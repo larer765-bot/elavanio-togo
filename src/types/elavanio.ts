@@ -43,6 +43,8 @@ export interface Employee {
   leftAt?: string;
   departureReason?: string;
   handedOverToAgentId?: string;
+  /** Mot de passe pour la connexion (simulé) */
+  password?: string;
   /** Permet à la DG d'accorder un accès complet à toute l'application à cet employé */
   allAccessOverride: boolean;
   /** Permissions supplémentaires accordées individuellement au-delà du profil */
@@ -202,6 +204,20 @@ export interface AuditLog {
   details?: string;
 }
 
+export type AppNotificationKind = 'LOAN_REQUEST' | 'LOAN_DECISION' | 'LOAN_DISBURSED' | 'TONTINE' | 'SYSTEM';
+
+export interface AppNotification {
+  id: string;
+  recipientId: string;
+  kind: AppNotificationKind;
+  title: string;
+  body: string;
+  module?: ModuleKey;
+  loanId?: string;
+  createdAt: string;
+  readAt?: string;
+}
+
 export interface ConnectorConfig {
   id: string;
   name: string;
@@ -211,6 +227,7 @@ export interface ConnectorConfig {
 }
 
 export interface ElavanioState {
+  isAuthenticated: boolean;
   currentEmployeeId: string;
   roles: RoleProfile[];
   employees: Employee[];
@@ -224,4 +241,5 @@ export interface ElavanioState {
   greyAreas: GreyAreaTopic[];
   connectors: ConnectorConfig[];
   logs: AuditLog[];
+  notifications: AppNotification[];
 }

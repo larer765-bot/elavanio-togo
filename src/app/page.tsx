@@ -16,6 +16,7 @@ import {
   ZonesView,
 } from '@/components/OperationalViews';
 import { PermissionsView } from '@/components/PermissionsView';
+import { LoginScreen } from '@/components/LoginScreen';
 import { useElavanio } from '@/context/ElavanioContext';
 import type { ModuleKey } from '@/types/elavanio';
 
@@ -34,7 +35,7 @@ const NAV_TO_MODULE: Record<NavSectionKey, ModuleKey> = {
 };
 
 export default function HomePage() {
-  const { hydrated, can } = useElavanio();
+  const { state, hydrated, can } = useElavanio();
   const [activeNav, setActiveNav] = useState<NavSectionKey>('dashboard');
   const [permTargetEmployeeId, setPermTargetEmployeeId] = useState<string | null>(null);
 
@@ -46,6 +47,10 @@ export default function HomePage() {
         </div>
       </div>
     );
+  }
+
+  if (!state.isAuthenticated) {
+    return <LoginScreen />;
   }
 
   const effectiveNav: NavSectionKey = can(NAV_TO_MODULE[activeNav], 'view')

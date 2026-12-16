@@ -1,6 +1,7 @@
 import type { ElavanioState } from '@/types/elavanio';
 
 export const INITIAL_ELAVANIO_STATE: ElavanioState = {
+  isAuthenticated: false,
   currentEmployeeId: 'emp-martine',
   roles: [
     {
@@ -716,6 +717,18 @@ export const INITIAL_ELAVANIO_STATE: ElavanioState = {
       module: 'tontine',
       action: 'COLLECTE_31_CASES',
       summary: 'Pointage case #18 sur le livret LIV-31-101 de Afiavi Kpodar (+2 000 FCFA).',
+    },
+  ],
+  notifications: [
+    {
+      id: 'notif-seed-1',
+      recipientId: 'emp-martine',
+      kind: 'LOAN_REQUEST',
+      title: 'Validation en attente — DOS-2026-015',
+      body: 'Komlan Agbessi · 850 000 FCFA · Crédit Artisan / Équipement',
+      module: 'loans',
+      loanId: 'loan-02',
+      createdAt: '2026-12-14T09:30:00Z',
     },
   ],
 };

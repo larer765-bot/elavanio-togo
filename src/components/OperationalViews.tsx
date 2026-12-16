@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useElavanio } from '@/context/ElavanioContext';
 import { formatFcfa } from '@/lib/finance';
+import { exportTontinePDF, exportTontineExcel, exportLoanPDF, exportLoanExcel, exportLogsExcel } from '@/utils/export';
 import type { Client, ClientSegment, ClientType, KycFieldConfig } from '@/types/elavanio';
 
 /* 1. CLIENTS & KYC DYNAMIQUE */
@@ -317,6 +318,23 @@ export function TontineView() {
                   );
                 })}
               </div>
+
+              <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => exportTontinePDF(booklet, client)}
+                  className="rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
+                >
+                  Export PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportTontineExcel(booklet, client)}
+                  className="rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
+                >
+                  Export Excel
+                </button>
+              </div>
             </div>
           );
         })}
@@ -458,6 +476,20 @@ export function LoansView() {
                     Marquer décaissé
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => exportLoanPDF(loan, client, product)}
+                  className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                >
+                  PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportLoanExcel(loan, client, product)}
+                  className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                >
+                  Excel
+                </button>
               </div>
             </div>
           );
@@ -799,9 +831,18 @@ export function LogsView() {
             Journal (Logs d’Audit)
           </h2>
         </div>
-        <p className="mt-1 text-sm text-slate-500">
-          Historique horodaté des modifications de produits, changements de droits, démissions et opérations terrain.
-        </p>
+        <div className="mt-3 flex items-center justify-between">
+          <p className="text-sm text-slate-500">
+            Historique horodaté des modifications de produits, changements de droits, démissions et opérations terrain.
+          </p>
+          <button
+            type="button"
+            onClick={() => exportLogsExcel(state.logs)}
+            className="rounded-lg bg-[#163156] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0F2757]"
+          >
+            Exporter en Excel
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">

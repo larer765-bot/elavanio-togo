@@ -6,12 +6,14 @@ import {
   Bell,
   BookOpenCheck,
   Building2,
+  CheckCircle2,
   ClipboardCheck,
   Coins,
   FileText,
   HelpCircle,
   Landmark,
   LayoutDashboard,
+  LogOut,
   MapPin,
   Menu,
   RotateCcw,
@@ -22,9 +24,10 @@ import {
   Users,
   Wallet,
   X,
+  XCircle,
 } from 'lucide-react';
 import { useElavanio } from '@/context/ElavanioContext';
-import type { ModuleKey } from '@/types/elavanio';
+import type { AppNotification, ModuleKey } from '@/types/elavanio';
 
 export type NavSectionKey =
   | 'dashboard'
@@ -64,7 +67,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'clients', moduleKey: 'clients', label: 'Gestion des Clients', icon: Users },
       { key: 'products', moduleKey: 'products', label: 'Produits Financiers', icon: Landmark },
       { key: 'tontine', moduleKey: 'tontine', label: 'Tontine (Livret 31 cases)', icon: Wallet },
-      { key: 'loans', moduleKey: 'loans', label: 'Octroi de Crédit', badge: 'En cadrage', icon: Coins },
+      { key: 'loans', moduleKey: 'loans', label: 'Octroi de Crédit', icon: Coins },
       { key: 'agents_zones', moduleKey: 'agents_zones', label: 'Agences & Zones Terrain', icon: MapPin },
     ],
   },
@@ -96,6 +99,38 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
+function formatRelativeTime(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(diff) || diff < 60_000) return 'À l’instant';
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 60) return `Il y a ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Il y a ${hours} h`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `Il y a ${days} j`;
+  return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+}
+
+function NotificationKindIcon({ notification }: { notification: AppNotification }) {
+  const cls = 'mt-0.5 h-4 w-4 shrink-0';
+  switch (notification.kind) {
+    case 'LOAN_DISBURSED':
+      return <Wallet className={`${cls} text-emerald-600`} />;
+    case 'LOAN_DECISION':
+      return notification.title.toLowerCase().includes('refus') ? (
+        <XCircle className={`${cls} text-rose-600`} />
+      ) : (
+        <CheckCircle2 className={`${cls} text-sky-600`} />
+      );
+    case 'TONTINE':
+      return <BookOpenCheck className={`${cls} text-violet-600`} />;
+    case 'SYSTEM':
+      return <Bell className={`${cls} text-slate-500`} />;
+    default:
+      return <Coins className={`${cls} text-amber-600`} />;
+  }
+}
+
 export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
   const {
     state,
@@ -104,7 +139,10 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
     isCurrentUserFullAccess,
     can,
     switchCurrentEmployee,
+    logout,
     resetDemoData,
+    markNotificationRead,
+    markAllNotificationsRead,
   } = useElavanio();
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -116,6 +154,23 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
     (l) => l.status === 'EN_ATTENTE_VALIDATION' || l.status === 'ENQUETE_TERRAIN'
   ).length;
   const alertsCount = unresolvedGreyAreas + pendingLoans;
+  const myNotifications = currentUser
+    ? (state.notifications ?? [])
+        .filter((n) => n.recipientId === currentUser.id)
+        .slice()
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    : [];
+  const unreadCount = myNotifications.filter((n) => !n.readAt).length;
+
+  const handleNotificationClick = (notification: AppNotification) => {
+    markNotificationRead(notification.id);
+    if (notification.loanId || notification.module === 'loans') {
+      onSelectNav('loans');
+    } else if (notification.module === 'validation_policies') {
+      onSelectNav('validation_policies');
+    }
+    setNotifOpen(false);
+  };
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#163156] text-slate-100 select-none">
@@ -207,20 +262,30 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
       {/* Bottom user summary */}
       <div className="border-t border-white/10 p-3">
         <div className="rounded-xl bg-white/8 p-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5A524] text-xs font-bold text-[#0F2757]">
-              {currentUser?.fullName.slice(0, 2).toUpperCase() ?? 'EL'}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5A524] text-xs font-bold text-[#0F2757]">
+                {currentUser?.fullName.slice(0, 2).toUpperCase() ?? 'EL'}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-white">
+                  {currentUser?.fullName ?? 'Utilisateur'}
+                </p>
+                <p className="truncate text-[11px] text-sky-200/80">
+                  {isCurrentUserFullAccess
+                    ? 'Accès Total'
+                    : currentRole?.name ?? 'Profil'}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-white">
-                {currentUser?.fullName ?? 'Utilisateur'}
-              </p>
-              <p className="truncate text-[11px] text-sky-200/80">
-                {isCurrentUserFullAccess
-                  ? 'Accès Total (Super Admin)'
-                  : currentRole?.name ?? 'Profil'}
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={logout}
+              title="Déconnexion"
+              className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </div>
@@ -258,37 +323,33 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
             </button>
             <div>
               <h1 className="text-sm font-bold text-[#0F2757] sm:text-base">
-                Solution de Gestion des Opérations de Microfinance
+                Système de Gestion ELAVANIO
               </h1>
               <p className="hidden text-xs text-slate-500 sm:block">
-                ELAVANIO TOGO — Architecture modulaire paramétrable (aucune règle figée dans le code)
+                Direction Générale & Opérations — Lomé, Togo
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Simulateur d'utilisateur connecté */}
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-              <Shield className="h-4 w-4 text-[#163156]" />
-              <label htmlFor="session-switcher" className="hidden text-xs font-medium text-slate-500 md:inline">
-                Vue active :
-              </label>
-              <select
-                id="session-switcher"
-                value={currentUser?.id ?? ''}
-                onChange={(e) => switchCurrentEmployee(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-[#0F2757] outline-none"
-              >
-                {activeEmployees.map((emp) => {
-                  const role = state.roles.find((r) => r.id === emp.roleId);
-                  return (
+            {/* Session Switcher (Hidden in production) */}
+            {process.env.NODE_ENV === 'development' && (
+              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                <Shield className="h-4 w-4 text-[#163156]" />
+                <select
+                  id="session-switcher"
+                  value={currentUser?.id ?? ''}
+                  onChange={(e) => switchCurrentEmployee(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-[#0F2757] outline-none"
+                >
+                  {activeEmployees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.fullName} — {emp.allAccessOverride || role?.allAccess ? 'Accès Total' : role?.name}
+                      {emp.fullName}
                     </option>
-                  );
-                })}
-              </select>
-            </div>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Notifications */}
             <div className="relative">
@@ -299,92 +360,138 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
                 title="Notifications & alertes"
               >
                 <Bell className="h-4 w-4" />
-                {alertsCount > 0 && (
+                {unreadCount > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F5A524] px-1 text-[10px] font-bold text-[#0F2757]">
-                    {alertsCount}
+                    {unreadCount}
                   </span>
                 )}
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+                <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
                   <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
                     <span className="text-xs font-bold text-[#0F2757]">
-                      Alertes & Suivi ({alertsCount})
+                      Notifications ({unreadCount} non lue{unreadCount > 1 ? 's' : ''})
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setNotifOpen(false)}
-                      className="text-xs text-slate-400 hover:text-slate-600"
-                    >
-                      Fermer
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllNotificationsRead}
+                          className="text-xs font-medium text-[#163156] hover:underline"
+                        >
+                          Tout marquer comme lu
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setNotifOpen(false)}
+                        className="text-xs text-slate-400 hover:text-slate-600"
+                      >
+                        Fermer
+                      </button>
+                    </div>
                   </div>
-                  <div className="space-y-2 text-xs">
-                    {pendingLoans > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectNav('loans');
-                          setNotifOpen(false);
-                        }}
-                        className="flex w-full items-start gap-2 rounded-lg bg-amber-50 p-2 text-left hover:bg-amber-100"
-                      >
-                        <Activity className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                        <div>
-                          <p className="font-semibold text-amber-900">
-                            {pendingLoans} dossier(s) de crédit en cours
-                          </p>
-                          <p className="text-amber-700">Enquête terrain ou validation DG requise.</p>
-                        </div>
-                      </button>
+                  <div className="max-h-80 space-y-1.5 overflow-y-auto text-xs">
+                    {myNotifications.length === 0 ? (
+                      <p className="px-1 py-3 text-center text-slate-400">
+                        Aucune notification pour le moment.
+                      </p>
+                    ) : (
+                      myNotifications.slice(0, 20).map((notification) => {
+                        const isUnread = !notification.readAt;
+                        return (
+                          <button
+                            key={notification.id}
+                            type="button"
+                            onClick={() => handleNotificationClick(notification)}
+                            className={`flex w-full items-start gap-2 rounded-lg p-2 text-left transition ${
+                              isUnread ? 'bg-amber-50 hover:bg-amber-100' : 'hover:bg-slate-50'
+                            }`}
+                          >
+                            <NotificationKindIcon notification={notification} />
+                            <span className="min-w-0 flex-1">
+                              <span
+                                className={`block truncate font-semibold ${
+                                  isUnread ? 'text-slate-900' : 'text-slate-700'
+                                }`}
+                              >
+                                {notification.title}
+                              </span>
+                              <span className="block truncate text-slate-500">
+                                {notification.body}
+                              </span>
+                              <span className="mt-0.5 block text-[10px] text-slate-400">
+                                {formatRelativeTime(notification.createdAt)}
+                              </span>
+                            </span>
+                            {isUnread && (
+                              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#F5A524]" />
+                            )}
+                          </button>
+                        );
+                      })
                     )}
-                    {unresolvedGreyAreas > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectNav('validation_policies');
-                          setNotifOpen(false);
-                        }}
-                        className="flex w-full items-start gap-2 rounded-lg bg-sky-50 p-2 text-left hover:bg-sky-100"
-                      >
-                        <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-                        <div>
-                          <p className="font-semibold text-sky-900">
-                            {unresolvedGreyAreas} zone(s) d’ombre à éclaircir
-                          </p>
-                          <p className="text-sky-700">
-                            Cliquez pour consulter les questions de cadrage Crédit & Décisions.
-                          </p>
-                        </div>
-                      </button>
+
+                    {(pendingLoans > 0 || unresolvedGreyAreas > 0) && (
+                      <div className="space-y-1.5 border-t border-slate-100 pt-2">
+                        {pendingLoans > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectNav('loans');
+                              setNotifOpen(false);
+                            }}
+                            className="flex w-full items-start gap-2 rounded-lg bg-amber-50 p-2 text-left hover:bg-amber-100"
+                          >
+                            <Activity className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                            <div>
+                              <p className="font-semibold text-amber-900">
+                                {pendingLoans} dossier(s) de crédit
+                              </p>
+                              <p className="text-amber-700">En attente de validation.</p>
+                            </div>
+                          </button>
+                        )}
+                        {unresolvedGreyAreas > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectNav('validation_policies');
+                              setNotifOpen(false);
+                            }}
+                            className="flex w-full items-start gap-2 rounded-lg bg-sky-50 p-2 text-left hover:bg-sky-100"
+                          >
+                            <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+                            <div>
+                              <p className="font-semibold text-sky-900">
+                                {unresolvedGreyAreas} zone(s) d’ombre
+                              </p>
+                              <p className="text-sky-700">
+                                Questions de cadrage à traiter.
+                              </p>
+                            </div>
+                          </button>
+                        )}
+                      </div>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectNav('logs');
-                        setNotifOpen(false);
-                      }}
-                      className="flex w-full items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-medium text-slate-600 hover:bg-slate-50"
-                    >
-                      <BookOpenCheck className="h-3.5 w-3.5" />
-                      Voir le journal complet
-                    </button>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Reset demo */}
-            <button
-              type="button"
-              onClick={resetDemoData}
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-              title="Réinitialiser les données de démonstration"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">Réinit. démo</span>
-            </button>
+            {/* Reset demo (Hidden in production) */}
+            {process.env.NODE_ENV === 'development' && (
+              <button
+                type="button"
+                onClick={resetDemoData}
+                className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                title="Réinitialiser les données"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Démo</span>
+              </button>
+            )}
           </div>
         </header>
 
