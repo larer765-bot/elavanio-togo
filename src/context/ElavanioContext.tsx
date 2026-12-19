@@ -250,7 +250,7 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
       const log = makeLog(
         actor,
         prev.roles,
-        'hr_employees',
+        'hr',
         isNew ? 'EMBAUCHE_EMPLOYE' : 'MODIFICATION_EMPLOYE',
         isNew
           ? `Nouvel employé ajouté : ${employee.fullName} (${employee.title})`
@@ -310,7 +310,7 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
       const log = makeLog(
         actor,
         prev.roles,
-        'hr_employees',
+        'hr',
         'REACTIVATION_EMPLOYE',
         `Compte réactivé pour ${target?.fullName ?? employeeId}.`
       );
@@ -377,7 +377,7 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
       const log = makeLog(
         actor,
         prev.roles,
-        'hr_employees',
+        'hr',
         'DEMISSION_ET_TRANSFERT',
         `Départ de ${departing.fullName} (accès désactivé, historique conservé). Portefeuille transféré à ${target.fullName}.`,
         `${clientsMoved} client(s), ${bookletsMoved} livret(s) 31 cases, ${loansMoved} dossier(s) de crédit, ${transferredZoneIds.length} zone(s). Motif : ${payload.departureReason}`
@@ -407,7 +407,7 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
       const log = makeLog(
         actor,
         prev.roles,
-        'agents_zones',
+        'organization',
         isNew ? 'CREATION_ZONE' : 'MODIFICATION_ZONE',
         `${isNew ? 'Nouvelle zone créée' : 'Zone mise à jour'} : ${zone.name} (${zone.commune})`
       );
@@ -510,7 +510,7 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
       const log = makeLog(
         actor,
         prev.roles,
-        'tontine',
+        'savings',
         exists ? 'ANNULATION_CASE_TONTINE' : 'POINTAGE_CASE_TONTINE',
         `Livret ${targetBooklet.code} : case #${boxNumber} ${exists ? 'décochée' : 'pointée'} (${targetBooklet.dailyMiseFcfa.toLocaleString('fr-FR')} FCFA).`
       );

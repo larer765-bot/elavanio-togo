@@ -59,9 +59,9 @@ export function EmployeesView({
   const [transferBooklets, setTransferBooklets] = useState(true);
   const [transferLoans, setTransferLoans] = useState(true);
 
-  const canCreate = can('hr_employees', 'create');
-  const canEdit = can('hr_employees', 'edit');
-  const canApprove = can('hr_employees', 'approve');
+  const canCreate = can('hr', 'create');
+  const canEdit = can('hr', 'edit');
+  const canApprove = can('hr', 'approve');
 
   const activeEmployees = state.employees.filter((e) => e.status === 'ACTIF');
   const archivedEmployees = state.employees.filter((e) => e.status !== 'ACTIF');

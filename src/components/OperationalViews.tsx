@@ -253,7 +253,7 @@ export function ClientsView() {
 /* 2. TONTINE LIVRET 31 CASES */
 export function TontineView() {
   const { state, can, toggleTontineBox } = useElavanio();
-  const canEdit = can('tontine', 'edit');
+  const canEdit = can('savings', 'edit');
 
   return (
     <div className="space-y-6">
@@ -652,7 +652,7 @@ export function ZonesView() {
           })}
         </div>
 
-        {can('agents_zones', 'create') && (
+        {can('organization', 'create') && (
           <form
             onSubmit={handleAddZone}
             className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"

@@ -17,6 +17,9 @@ export const metadata: Metadata = {
   title: 'ELAVANIO TOGO | Gestion des Opérations de Microfinance',
   description:
     'Plateforme modulaire et évolutive de gestion des opérations de microfinance pour ELAVANIO TOGO.',
+  other: {
+    'theme-color': '#0F2757',
+  },
 };
 
 export default function RootLayout({

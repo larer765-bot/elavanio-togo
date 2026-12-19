@@ -87,10 +87,10 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {can('hr_employees', 'view') && (
+          {can('hr', 'view') && (
             <button
               type="button"
-              onClick={() => onNavigate('hr_employees')}
+              onClick={() => onNavigate('hr')}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#163156] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0F2757]"
             >
               <UserCheck className="h-4 w-4 text-[#F5A524]" />

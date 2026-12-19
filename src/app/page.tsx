@@ -22,16 +22,27 @@ import type { ModuleKey } from '@/types/elavanio';
 
 const NAV_TO_MODULE: Record<NavSectionKey, ModuleKey> = {
   dashboard: 'dashboard',
+  reports: 'reports',
   clients: 'clients',
   products: 'products',
-  tontine: 'tontine',
+  savings: 'savings',
   loans: 'loans',
-  agents_zones: 'agents_zones',
-  hr_employees: 'hr_employees',
+  operations: 'operations',
+  recovery: 'recovery',
+  accounting: 'accounting',
+  hr: 'hr',
+  compliance: 'compliance',
+  organization: 'organization',
   permissions: 'permissions',
-  validation_policies: 'validation_policies',
+  referentials: 'settings',
+  alerts: 'settings',
   logs: 'logs',
+  regulatory: 'settings',
+  connectors: 'settings',
+  validation_policies: 'validation_policies',
+  zone_control: 'settings',
   settings: 'settings',
+  ai_assistant: 'dashboard',
 };
 
 export default function HomePage() {
@@ -94,10 +105,13 @@ export default function HomePage() {
           {effectiveNav === 'dashboard' && <DashboardView onNavigate={setActiveNav} />}
           {effectiveNav === 'clients' && <ClientsView />}
           {effectiveNav === 'products' && <LoanProductsView />}
-          {effectiveNav === 'tontine' && <TontineView />}
+          {(effectiveNav === 'savings' ||
+            effectiveNav === 'operations' ||
+            effectiveNav === 'recovery' ||
+            effectiveNav === 'accounting') && <TontineView />}
           {effectiveNav === 'loans' && <LoansView />}
-          {effectiveNav === 'agents_zones' && <ZonesView />}
-          {effectiveNav === 'hr_employees' && (
+          {effectiveNav === 'organization' && <ZonesView />}
+          {effectiveNav === 'hr' && (
             <EmployeesView
               onOpenPermissionsForEmployee={handleOpenPermissionsForEmployee}
               onNavigate={setActiveNav}
@@ -110,8 +124,16 @@ export default function HomePage() {
             />
           )}
           {effectiveNav === 'validation_policies' && <ValidationPoliciesView />}
+          {effectiveNav === 'compliance' && <ValidationPoliciesView />}
           {effectiveNav === 'logs' && <LogsView />}
-          {effectiveNav === 'settings' && <SettingsConnectorsView />}
+          {effectiveNav === 'reports' && <LogsView />}
+          {(effectiveNav === 'referentials' ||
+            effectiveNav === 'alerts' ||
+            effectiveNav === 'regulatory' ||
+            effectiveNav === 'connectors' ||
+            effectiveNav === 'zone_control' ||
+            effectiveNav === 'settings') && <SettingsConnectorsView />}
+          {effectiveNav === 'ai_assistant' && <DashboardView onNavigate={setActiveNav} />}
         </>
       )}
     </AppShell>

@@ -6,6 +6,10 @@
       "runtimeExecutable": "cmd",
       "runtimeArgs": ["/c", "npm run dev"],
       "port": 3000
+    },
+    {
+      "name": "gosmartmifin",
+      "url": "https://gosmartmifin.com"
     }
   ]
 }

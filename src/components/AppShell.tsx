@@ -20,7 +20,6 @@ import {
   Settings,
   Shield,
   ShieldCheck,
-  UserCheck,
   Users,
   Wallet,
   X,
@@ -31,16 +30,27 @@ import type { AppNotification, ModuleKey } from '@/types/elavanio';
 
 export type NavSectionKey =
   | 'dashboard'
+  | 'reports'
   | 'clients'
   | 'products'
-  | 'tontine'
+  | 'savings'
   | 'loans'
-  | 'agents_zones'
-  | 'hr_employees'
+  | 'operations'
+  | 'recovery'
+  | 'accounting'
+  | 'hr'
+  | 'compliance'
+  | 'organization'
   | 'permissions'
-  | 'validation_policies'
+  | 'referentials'
+  | 'alerts'
   | 'logs'
-  | 'settings';
+  | 'regulatory'
+  | 'connectors'
+  | 'validation_policies'
+  | 'zone_control'
+  | 'settings'
+  | 'ai_assistant';
 
 interface NavItem {
   key: NavSectionKey;
@@ -59,6 +69,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     items: [
       { key: 'dashboard', moduleKey: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+      { key: 'reports', moduleKey: 'reports', label: 'Rapports', icon: FileText },
     ],
   },
   {
@@ -66,29 +77,34 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'clients', moduleKey: 'clients', label: 'Gestion des Clients', icon: Users },
       { key: 'products', moduleKey: 'products', label: 'Produits Financiers', icon: Landmark },
-      { key: 'tontine', moduleKey: 'tontine', label: 'Tontine (Livret 31 cases)', icon: Wallet },
+      { key: 'savings', moduleKey: 'savings', label: 'Comptes & Épargne', icon: Wallet },
       { key: 'loans', moduleKey: 'loans', label: 'Octroi de Crédit', icon: Coins },
-      { key: 'agents_zones', moduleKey: 'agents_zones', label: 'Agences & Zones Terrain', icon: MapPin },
+      { key: 'operations', moduleKey: 'operations', label: 'Opérations', icon: Activity },
+      { key: 'recovery', moduleKey: 'recovery', label: 'Suivi & Recouvrement', icon: RotateCcw },
     ],
   },
   {
-    heading: 'ADMINISTRATION',
+    heading: 'ADMINISTRATION & CONFORMITÉ',
     items: [
-      { key: 'hr_employees', moduleKey: 'hr_employees', label: 'Organigramme & Employés', icon: UserCheck },
+      { key: 'accounting', moduleKey: 'accounting', label: 'Comptabilité & Finance', icon: Coins },
+      { key: 'hr', moduleKey: 'hr', label: 'Ressources Humaines', icon: Users },
+      { key: 'compliance', moduleKey: 'compliance', label: 'Conformité & Risques', icon: Shield, badge: 'Nouveau' },
+      { key: 'organization', moduleKey: 'organization', label: 'Organigramme', icon: Building2 },
       { key: 'permissions', moduleKey: 'permissions', label: 'Profils & Permissions', icon: ShieldCheck },
     ],
   },
   {
     heading: 'PARAMÈTRES & SYSTÈME',
     items: [
-      {
-        key: 'validation_policies',
-        moduleKey: 'validation_policies',
-        label: 'Décisions & Zones d’ombre',
-        icon: ClipboardCheck,
-      },
+      { key: 'referentials', moduleKey: 'settings', label: 'Référentiels', icon: BookOpenCheck },
+      { key: 'alerts', moduleKey: 'settings', label: 'Alertes', icon: Bell },
       { key: 'logs', moduleKey: 'logs', label: 'Journal (Logs)', icon: FileText },
-      { key: 'settings', moduleKey: 'settings', label: 'Paramétrage & Connecteurs', icon: Settings },
+      { key: 'regulatory', moduleKey: 'settings', label: 'Zone réglementaire', icon: Shield },
+      { key: 'connectors', moduleKey: 'settings', label: 'Connecteurs externes', icon: LayoutDashboard },
+      { key: 'validation_policies', moduleKey: 'validation_policies', label: 'Politiques de validation', icon: ClipboardCheck },
+      { key: 'zone_control', moduleKey: 'settings', label: 'Contrôle des paramètres de zone', icon: MapPin },
+      { key: 'settings', moduleKey: 'settings', label: 'Paramétrage', icon: Settings },
+      { key: 'ai_assistant', moduleKey: 'dashboard', label: 'Assistant IA', icon: HelpCircle },
     ],
   },
 ];
