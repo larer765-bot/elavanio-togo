@@ -1,5 +1,7 @@
 'use client';
 
+import { createClient } from '@/lib/supabase/client';
+
 import React, { useState } from 'react';
 import {
   Activity,
@@ -30,27 +32,17 @@ import type { AppNotification, ModuleKey } from '@/types/elavanio';
 
 export type NavSectionKey =
   | 'dashboard'
-  | 'reports'
   | 'clients'
-  | 'products'
   | 'savings'
+  | 'products'
+  | 'special_credit'
   | 'loans'
-  | 'operations'
-  | 'recovery'
-  | 'accounting'
-  | 'hr'
-  | 'compliance'
   | 'organization'
+  | 'hr'
   | 'permissions'
-  | 'referentials'
-  | 'alerts'
-  | 'logs'
-  | 'regulatory'
-  | 'connectors'
   | 'validation_policies'
-  | 'zone_control'
-  | 'settings'
-  | 'ai_assistant';
+  | 'logs'
+  | 'settings';
 
 interface NavItem {
   key: NavSectionKey;
@@ -67,44 +59,32 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   {
+    items: [{ key: 'dashboard', moduleKey: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard }],
+  },
+  {
+    heading: 'Clients & Crédit',
     items: [
-      { key: 'dashboard', moduleKey: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-      { key: 'reports', moduleKey: 'reports', label: 'Rapports', icon: FileText },
+      { key: 'clients', moduleKey: 'clients', label: 'Clients & KYC', icon: Users },
+      { key: 'savings', moduleKey: 'savings', label: 'Tontine & Épargne', icon: Wallet },
+      { key: 'products', moduleKey: 'products', label: 'Produits de crédit', icon: Landmark },
+      { key: 'special_credit', moduleKey: 'products', label: 'Crédit spécial', icon: BookOpenCheck, badge: 'Nouveau' },
+      { key: 'loans', moduleKey: 'loans', label: 'Octroi de crédit', icon: Coins },
     ],
   },
   {
-    heading: 'OPÉRATIONS MÉTIER',
+    heading: 'Administration',
     items: [
-      { key: 'clients', moduleKey: 'clients', label: 'Gestion des Clients', icon: Users },
-      { key: 'products', moduleKey: 'products', label: 'Produits Financiers', icon: Landmark },
-      { key: 'savings', moduleKey: 'savings', label: 'Comptes & Épargne', icon: Wallet },
-      { key: 'loans', moduleKey: 'loans', label: 'Octroi de Crédit', icon: Coins },
-      { key: 'operations', moduleKey: 'operations', label: 'Opérations', icon: Activity },
-      { key: 'recovery', moduleKey: 'recovery', label: 'Suivi & Recouvrement', icon: RotateCcw },
-    ],
-  },
-  {
-    heading: 'ADMINISTRATION & CONFORMITÉ',
-    items: [
-      { key: 'accounting', moduleKey: 'accounting', label: 'Comptabilité & Finance', icon: Coins },
-      { key: 'hr', moduleKey: 'hr', label: 'Ressources Humaines', icon: Users },
-      { key: 'compliance', moduleKey: 'compliance', label: 'Conformité & Risques', icon: Shield, badge: 'Nouveau' },
-      { key: 'organization', moduleKey: 'organization', label: 'Organigramme', icon: Building2 },
-      { key: 'permissions', moduleKey: 'permissions', label: 'Profils & Permissions', icon: ShieldCheck },
-    ],
-  },
-  {
-    heading: 'PARAMÈTRES & SYSTÈME',
-    items: [
-      { key: 'referentials', moduleKey: 'settings', label: 'Référentiels', icon: BookOpenCheck },
-      { key: 'alerts', moduleKey: 'settings', label: 'Alertes', icon: Bell },
-      { key: 'logs', moduleKey: 'logs', label: 'Journal (Logs)', icon: FileText },
-      { key: 'regulatory', moduleKey: 'settings', label: 'Zone réglementaire', icon: Shield },
-      { key: 'connectors', moduleKey: 'settings', label: 'Connecteurs externes', icon: LayoutDashboard },
+      { key: 'organization', moduleKey: 'organization', label: 'Zones & agences', icon: Building2 },
+      { key: 'hr', moduleKey: 'hr', label: 'Employés', icon: Users },
+      { key: 'permissions', moduleKey: 'permissions', label: 'Profils & permissions', icon: ShieldCheck },
       { key: 'validation_policies', moduleKey: 'validation_policies', label: 'Politiques de validation', icon: ClipboardCheck },
-      { key: 'zone_control', moduleKey: 'settings', label: 'Contrôle des paramètres de zone', icon: MapPin },
+    ],
+  },
+  {
+    heading: 'Système',
+    items: [
+      { key: 'logs', moduleKey: 'logs', label: "Journal d'audit", icon: FileText },
       { key: 'settings', moduleKey: 'settings', label: 'Paramétrage', icon: Settings },
-      { key: 'ai_assistant', moduleKey: 'dashboard', label: 'Assistant IA', icon: HelpCircle },
     ],
   },
 ];
@@ -186,6 +166,12 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
       onSelectNav('validation_policies');
     }
     setNotifOpen(false);
+  };
+
+  const handleLogout = async () => {
+    logout();
+    await createClient().auth.signOut();
+    window.location.href = '/login';
   };
 
   const sidebarContent = (
@@ -296,7 +282,7 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
             </div>
             <button
               type="button"
-              onClick={logout}
+              onClick={handleLogout}
               title="Déconnexion"
               className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
             >
@@ -311,7 +297,10 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
   return (
     <div className="flex min-h-screen bg-[#f3f4f5]">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 lg:block">{sidebarContent}</aside>
+      <div className="hidden w-[72px] shrink-0 lg:block" aria-hidden />
+      <aside className="group fixed inset-y-0 left-0 z-40 hidden w-[72px] overflow-hidden shadow-xl shadow-slate-900/20 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:w-64 focus-within:w-64 lg:block">
+        <div className="h-full w-64">{sidebarContent}</div>
+      </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (

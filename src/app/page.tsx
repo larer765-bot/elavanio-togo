@@ -3,11 +3,11 @@
 import React, { useState } from 'react';
 import { Lock } from 'lucide-react';
 import { AppShell, type NavSectionKey } from '@/components/AppShell';
+import { ClientsLive } from '@/components/ClientsLive';
 import { DashboardView } from '@/components/DashboardView';
 import { EmployeesView } from '@/components/EmployeesView';
 import { LoanProductsView } from '@/components/LoanProductsView';
 import {
-  ClientsView,
   LoansView,
   LogsView,
   SettingsConnectorsView,
@@ -16,37 +16,26 @@ import {
   ZonesView,
 } from '@/components/OperationalViews';
 import { PermissionsView } from '@/components/PermissionsView';
-import { LoginScreen } from '@/components/LoginScreen';
 import { useElavanio } from '@/context/ElavanioContext';
 import type { ModuleKey } from '@/types/elavanio';
 
 const NAV_TO_MODULE: Record<NavSectionKey, ModuleKey> = {
   dashboard: 'dashboard',
-  reports: 'reports',
   clients: 'clients',
-  products: 'products',
   savings: 'savings',
+  products: 'products',
+  special_credit: 'products',
   loans: 'loans',
-  operations: 'operations',
-  recovery: 'recovery',
-  accounting: 'accounting',
-  hr: 'hr',
-  compliance: 'compliance',
   organization: 'organization',
+  hr: 'hr',
   permissions: 'permissions',
-  referentials: 'settings',
-  alerts: 'settings',
-  logs: 'logs',
-  regulatory: 'settings',
-  connectors: 'settings',
   validation_policies: 'validation_policies',
-  zone_control: 'settings',
+  logs: 'logs',
   settings: 'settings',
-  ai_assistant: 'dashboard',
 };
 
 export default function HomePage() {
-  const { state, hydrated, can } = useElavanio();
+  const { hydrated, can } = useElavanio();
   const [activeNav, setActiveNav] = useState<NavSectionKey>('dashboard');
   const [permTargetEmployeeId, setPermTargetEmployeeId] = useState<string | null>(null);
 
@@ -58,10 +47,6 @@ export default function HomePage() {
         </div>
       </div>
     );
-  }
-
-  if (!state.isAuthenticated) {
-    return <LoginScreen />;
   }
 
   const effectiveNav: NavSectionKey = can(NAV_TO_MODULE[activeNav], 'view')
@@ -102,38 +87,30 @@ export default function HomePage() {
         </div>
       ) : (
         <>
-          {effectiveNav === 'dashboard' && <DashboardView onNavigate={setActiveNav} />}
-          {effectiveNav === 'clients' && <ClientsView />}
-          {effectiveNav === 'products' && <LoanProductsView />}
-          {(effectiveNav === 'savings' ||
-            effectiveNav === 'operations' ||
-            effectiveNav === 'recovery' ||
-            effectiveNav === 'accounting') && <TontineView />}
-          {effectiveNav === 'loans' && <LoansView />}
-          {effectiveNav === 'organization' && <ZonesView />}
-          {effectiveNav === 'hr' && (
-            <EmployeesView
-              onOpenPermissionsForEmployee={handleOpenPermissionsForEmployee}
-              onNavigate={setActiveNav}
-            />
-          )}
-          {effectiveNav === 'permissions' && (
-            <PermissionsView
-              key={permTargetEmployeeId ?? 'default'}
-              initialEmployeeId={permTargetEmployeeId}
-            />
-          )}
-          {effectiveNav === 'validation_policies' && <ValidationPoliciesView />}
-          {effectiveNav === 'compliance' && <ValidationPoliciesView />}
-          {effectiveNav === 'logs' && <LogsView />}
-          {effectiveNav === 'reports' && <LogsView />}
-          {(effectiveNav === 'referentials' ||
-            effectiveNav === 'alerts' ||
-            effectiveNav === 'regulatory' ||
-            effectiveNav === 'connectors' ||
-            effectiveNav === 'zone_control' ||
-            effectiveNav === 'settings') && <SettingsConnectorsView />}
-          {effectiveNav === 'ai_assistant' && <DashboardView onNavigate={setActiveNav} />}
+          <div key={effectiveNav} className="view-enter">
+            {effectiveNav === 'dashboard' && <DashboardView onNavigate={setActiveNav} />}
+            {effectiveNav === 'clients' && <ClientsLive />}
+            {effectiveNav === 'savings' && <TontineView />}
+            {effectiveNav === 'products' && <LoanProductsView />}
+            {effectiveNav === 'special_credit' && <LoanProductsView onlySpecial />}
+            {effectiveNav === 'loans' && <LoansView />}
+            {effectiveNav === 'organization' && <ZonesView />}
+            {effectiveNav === 'hr' && (
+              <EmployeesView
+                onOpenPermissionsForEmployee={handleOpenPermissionsForEmployee}
+                onNavigate={setActiveNav}
+              />
+            )}
+            {effectiveNav === 'permissions' && (
+              <PermissionsView
+                key={permTargetEmployeeId ?? 'default'}
+                initialEmployeeId={permTargetEmployeeId}
+              />
+            )}
+            {effectiveNav === 'validation_policies' && <ValidationPoliciesView />}
+            {effectiveNav === 'logs' && <LogsView />}
+            {effectiveNav === 'settings' && <SettingsConnectorsView />}
+          </div>
         </>
       )}
     </AppShell>

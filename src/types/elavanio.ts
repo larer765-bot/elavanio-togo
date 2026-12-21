@@ -74,6 +74,7 @@ export type LoanCategory =
   | 'ARTISAN'
   | 'GROUPE_SOLIDAIRE'
   | 'SCOLAIRE_URGENCE'
+  | 'SPECIAL'
   | 'AUTRE';
 
 export interface LoanProductEligibility {
