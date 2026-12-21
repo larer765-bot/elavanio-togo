@@ -45,8 +45,6 @@ export interface Employee {
   leftAt?: string;
   departureReason?: string;
   handedOverToAgentId?: string;
-  /** Mot de passe pour la connexion (simulé) */
-  password?: string;
   /** Permet à la DG d'accorder un accès complet à toute l'application à cet employé */
   allAccessOverride: boolean;
   /** Permissions supplémentaires accordées individuellement au-delà du profil */
