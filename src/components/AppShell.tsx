@@ -27,8 +27,9 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useElavanio } from '@/context/ElavanioContext';
+import { useSupabaseData } from '@/hooks/useSupabaseData';
 import type { AppNotification, ModuleKey } from '@/types/elavanio';
+
 
 export type NavSectionKey =
   | 'dashboard'
@@ -128,37 +129,34 @@ function NotificationKindIcon({ notification }: { notification: AppNotification 
 }
 
 export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
-  const {
-    state,
-    currentUser,
-    currentRole,
-    isCurrentUserFullAccess,
-    can,
-    switchCurrentEmployee,
-    logout,
-    resetDemoData,
-    markNotificationRead,
-    markAllNotificationsRead,
-  } = useElavanio();
+  const supabase = createClient();
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    window.location.href = '/login';
+  };
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const { profile, notifications } = useSupabaseData();
 
-  const activeEmployees = state.employees.filter((e) => e.status === 'ACTIF');
-  const unresolvedGreyAreas = state.greyAreas.filter((g) => !g.resolved).length;
-  const pendingLoans = state.loans.filter(
-    (l) => l.status === 'EN_ATTENTE_VALIDATION' || l.status === 'ENQUETE_TERRAIN'
-  ).length;
+  const can = (_key: ModuleKey, _action: any) => true;
+  const markNotificationRead = (_id: string) => {};
+  const markAllNotificationsRead = () => {};
+  const resetDemoData = () => {};
+
+  const currentUser = profile;
+  const currentRole = profile?.roles;
+  const isCurrentUserFullAccess = false;
+  const unresolvedGreyAreas = 0;
+  const pendingLoans = 0;
+
+  const activeEmployees: any[] = [];
   const alertsCount = unresolvedGreyAreas + pendingLoans;
-  const myNotifications = currentUser
-    ? (state.notifications ?? [])
-        .filter((n) => n.recipientId === currentUser.id)
-        .slice()
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    : [];
-  const unreadCount = myNotifications.filter((n) => !n.readAt).length;
+  const myNotifications = notifications;
+  const unreadCount = myNotifications.filter((n: any) => !n.read_at).length;
 
-  const handleNotificationClick = (notification: AppNotification) => {
+  const handleNotificationClick = (notification: any) => {
     markNotificationRead(notification.id);
     if (notification.loanId || notification.module === 'loans') {
       onSelectNav('loans');
@@ -166,12 +164,6 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
       onSelectNav('validation_policies');
     }
     setNotifOpen(false);
-  };
-
-  const handleLogout = async () => {
-    logout();
-    await createClient().auth.signOut();
-    window.location.href = '/login';
   };
 
   const sidebarContent = (
@@ -267,11 +259,11 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5A524] text-xs font-bold text-[#0F2757]">
-                {currentUser?.fullName.slice(0, 2).toUpperCase() ?? 'EL'}
+                {currentUser?.full_name ? currentUser.full_name.slice(0, 2).toUpperCase() : (currentUser?.fullName?.slice(0, 2).toUpperCase() ?? 'EL')}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-white">
-                  {currentUser?.fullName ?? 'Utilisateur'}
+                  {currentUser?.full_name ?? currentUser?.fullName ?? 'Utilisateur'}
                 </p>
                 <p className="truncate text-[11px] text-sky-200/80">
                   {isCurrentUserFullAccess
@@ -337,24 +329,6 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Session Switcher (Hidden in production) */}
-            {process.env.NODE_ENV === 'development' && (
-              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-                <Shield className="h-4 w-4 text-[#163156]" />
-                <select
-                  id="session-switcher"
-                  value={currentUser?.id ?? ''}
-                  onChange={(e) => switchCurrentEmployee(e.target.value)}
-                  className="bg-transparent text-xs font-semibold text-[#0F2757] outline-none"
-                >
-                  {activeEmployees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.fullName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
 
             {/* Notifications */}
             <div className="relative">
