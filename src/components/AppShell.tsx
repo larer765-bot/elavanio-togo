@@ -1,5 +1,7 @@
 'use client';
 
+import { createClient } from '@/lib/supabase/client';
+
 import React, { useState } from 'react';
 import {
   Activity,
@@ -25,32 +27,23 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useElavanio } from '@/context/ElavanioContext';
+import { useSupabaseData } from '@/hooks/useSupabaseData';
 import type { AppNotification, ModuleKey } from '@/types/elavanio';
+
 
 export type NavSectionKey =
   | 'dashboard'
-  | 'reports'
   | 'clients'
-  | 'products'
   | 'savings'
+  | 'products'
+  | 'special_credit'
   | 'loans'
-  | 'operations'
-  | 'recovery'
-  | 'accounting'
-  | 'hr'
-  | 'compliance'
   | 'organization'
+  | 'hr'
   | 'permissions'
-  | 'referentials'
-  | 'alerts'
-  | 'logs'
-  | 'regulatory'
-  | 'connectors'
   | 'validation_policies'
-  | 'zone_control'
-  | 'settings'
-  | 'ai_assistant';
+  | 'logs'
+  | 'settings';
 
 interface NavItem {
   key: NavSectionKey;
@@ -67,44 +60,32 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   {
+    items: [{ key: 'dashboard', moduleKey: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard }],
+  },
+  {
+    heading: 'Clients & Crédit',
     items: [
-      { key: 'dashboard', moduleKey: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-      { key: 'reports', moduleKey: 'reports', label: 'Rapports', icon: FileText },
+      { key: 'clients', moduleKey: 'clients', label: 'Clients & KYC', icon: Users },
+      { key: 'savings', moduleKey: 'savings', label: 'Tontine & Épargne', icon: Wallet },
+      { key: 'products', moduleKey: 'products', label: 'Produits de crédit', icon: Landmark },
+      { key: 'special_credit', moduleKey: 'products', label: 'Crédit spécial', icon: BookOpenCheck, badge: 'Nouveau' },
+      { key: 'loans', moduleKey: 'loans', label: 'Octroi de crédit', icon: Coins },
     ],
   },
   {
-    heading: 'OPÉRATIONS MÉTIER',
+    heading: 'Administration',
     items: [
-      { key: 'clients', moduleKey: 'clients', label: 'Gestion des Clients', icon: Users },
-      { key: 'products', moduleKey: 'products', label: 'Produits Financiers', icon: Landmark },
-      { key: 'savings', moduleKey: 'savings', label: 'Comptes & Épargne', icon: Wallet },
-      { key: 'loans', moduleKey: 'loans', label: 'Octroi de Crédit', icon: Coins },
-      { key: 'operations', moduleKey: 'operations', label: 'Opérations', icon: Activity },
-      { key: 'recovery', moduleKey: 'recovery', label: 'Suivi & Recouvrement', icon: RotateCcw },
-    ],
-  },
-  {
-    heading: 'ADMINISTRATION & CONFORMITÉ',
-    items: [
-      { key: 'accounting', moduleKey: 'accounting', label: 'Comptabilité & Finance', icon: Coins },
-      { key: 'hr', moduleKey: 'hr', label: 'Ressources Humaines', icon: Users },
-      { key: 'compliance', moduleKey: 'compliance', label: 'Conformité & Risques', icon: Shield, badge: 'Nouveau' },
-      { key: 'organization', moduleKey: 'organization', label: 'Organigramme', icon: Building2 },
-      { key: 'permissions', moduleKey: 'permissions', label: 'Profils & Permissions', icon: ShieldCheck },
-    ],
-  },
-  {
-    heading: 'PARAMÈTRES & SYSTÈME',
-    items: [
-      { key: 'referentials', moduleKey: 'settings', label: 'Référentiels', icon: BookOpenCheck },
-      { key: 'alerts', moduleKey: 'settings', label: 'Alertes', icon: Bell },
-      { key: 'logs', moduleKey: 'logs', label: 'Journal (Logs)', icon: FileText },
-      { key: 'regulatory', moduleKey: 'settings', label: 'Zone réglementaire', icon: Shield },
-      { key: 'connectors', moduleKey: 'settings', label: 'Connecteurs externes', icon: LayoutDashboard },
+      { key: 'organization', moduleKey: 'organization', label: 'Zones & agences', icon: Building2 },
+      { key: 'hr', moduleKey: 'hr', label: 'Employés', icon: Users },
+      { key: 'permissions', moduleKey: 'permissions', label: 'Profils & permissions', icon: ShieldCheck },
       { key: 'validation_policies', moduleKey: 'validation_policies', label: 'Politiques de validation', icon: ClipboardCheck },
-      { key: 'zone_control', moduleKey: 'settings', label: 'Contrôle des paramètres de zone', icon: MapPin },
+    ],
+  },
+  {
+    heading: 'Système',
+    items: [
+      { key: 'logs', moduleKey: 'logs', label: "Journal d'audit", icon: FileText },
       { key: 'settings', moduleKey: 'settings', label: 'Paramétrage', icon: Settings },
-      { key: 'ai_assistant', moduleKey: 'dashboard', label: 'Assistant IA', icon: HelpCircle },
     ],
   },
 ];
@@ -148,37 +129,34 @@ function NotificationKindIcon({ notification }: { notification: AppNotification 
 }
 
 export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
-  const {
-    state,
-    currentUser,
-    currentRole,
-    isCurrentUserFullAccess,
-    can,
-    switchCurrentEmployee,
-    logout,
-    resetDemoData,
-    markNotificationRead,
-    markAllNotificationsRead,
-  } = useElavanio();
+  const supabase = createClient();
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    window.location.href = '/login';
+  };
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const { profile, notifications } = useSupabaseData();
 
-  const activeEmployees = state.employees.filter((e) => e.status === 'ACTIF');
-  const unresolvedGreyAreas = state.greyAreas.filter((g) => !g.resolved).length;
-  const pendingLoans = state.loans.filter(
-    (l) => l.status === 'EN_ATTENTE_VALIDATION' || l.status === 'ENQUETE_TERRAIN'
-  ).length;
+  const can = (_key: ModuleKey, _action: any) => true;
+  const markNotificationRead = (_id: string) => {};
+  const markAllNotificationsRead = () => {};
+  const resetDemoData = () => {};
+
+  const currentUser = profile;
+  const currentRole = profile?.roles;
+  const isCurrentUserFullAccess = false;
+  const unresolvedGreyAreas = 0;
+  const pendingLoans = 0;
+
+  const activeEmployees: any[] = [];
   const alertsCount = unresolvedGreyAreas + pendingLoans;
-  const myNotifications = currentUser
-    ? (state.notifications ?? [])
-        .filter((n) => n.recipientId === currentUser.id)
-        .slice()
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    : [];
-  const unreadCount = myNotifications.filter((n) => !n.readAt).length;
+  const myNotifications = notifications;
+  const unreadCount = myNotifications.filter((n: any) => !n.read_at).length;
 
-  const handleNotificationClick = (notification: AppNotification) => {
+  const handleNotificationClick = (notification: any) => {
     markNotificationRead(notification.id);
     if (notification.loanId || notification.module === 'loans') {
       onSelectNav('loans');
@@ -281,11 +259,11 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5A524] text-xs font-bold text-[#0F2757]">
-                {currentUser?.fullName.slice(0, 2).toUpperCase() ?? 'EL'}
+                {currentUser?.full_name ? currentUser.full_name.slice(0, 2).toUpperCase() : (currentUser?.fullName?.slice(0, 2).toUpperCase() ?? 'EL')}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-white">
-                  {currentUser?.fullName ?? 'Utilisateur'}
+                  {currentUser?.full_name ?? currentUser?.fullName ?? 'Utilisateur'}
                 </p>
                 <p className="truncate text-[11px] text-sky-200/80">
                   {isCurrentUserFullAccess
@@ -296,7 +274,7 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
             </div>
             <button
               type="button"
-              onClick={logout}
+              onClick={handleLogout}
               title="Déconnexion"
               className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
             >
@@ -311,7 +289,10 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
   return (
     <div className="flex min-h-screen bg-[#f3f4f5]">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 lg:block">{sidebarContent}</aside>
+      <div className="hidden w-[72px] shrink-0 lg:block" aria-hidden />
+      <aside className="group fixed inset-y-0 left-0 z-40 hidden w-[72px] overflow-hidden shadow-xl shadow-slate-900/20 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:w-64 focus-within:w-64 lg:block">
+        <div className="h-full w-64">{sidebarContent}</div>
+      </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
@@ -348,24 +329,6 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Session Switcher (Hidden in production) */}
-            {process.env.NODE_ENV === 'development' && (
-              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-                <Shield className="h-4 w-4 text-[#163156]" />
-                <select
-                  id="session-switcher"
-                  value={currentUser?.id ?? ''}
-                  onChange={(e) => switchCurrentEmployee(e.target.value)}
-                  className="bg-transparent text-xs font-semibold text-[#0F2757] outline-none"
-                >
-                  {activeEmployees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.fullName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
 
             {/* Notifications */}
             <div className="relative">

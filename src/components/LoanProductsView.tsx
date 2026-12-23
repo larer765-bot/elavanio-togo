@@ -31,13 +31,17 @@ const CATEGORY_LABELS: Record<LoanCategory, string> = {
   ARTISAN: 'Artisan / Équipement',
   GROUPE_SOLIDAIRE: 'Groupe Solidaire',
   SCOLAIRE_URGENCE: 'Scolaire / Urgence',
+  SPECIAL: 'Crédit spécial',
   AUTRE: 'Autre produit sur mesure',
 };
 
-export function LoanProductsView() {
+export function LoanProductsView({ onlySpecial = false }: { onlySpecial?: boolean }) {
   const { state, currentUser, can, upsertLoanProduct, toggleLoanProductActive } = useElavanio();
   const canCreate = can('products', 'create');
   const canEdit = can('products', 'edit');
+  const visibleProducts = state.loanProducts.filter((p) =>
+    onlySpecial ? p.category === 'SPECIAL' : p.category !== 'SPECIAL'
+  );
 
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<LoanProduct | null>(null);
@@ -70,7 +74,7 @@ export function LoanProductsView() {
     setEditing(null);
     setName('');
     setCode(`CRD-${state.loanProducts.length + 1}`);
-    setCategory('COMMERCE');
+    setCategory(onlySpecial ? 'SPECIAL' : 'COMMERCE');
     setDescription('');
     setIsProvisional(true);
     setMinAmountFcfa(50000);
@@ -204,7 +208,7 @@ export function LoanProductsView() {
 
       {/* Grille des produits */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {state.loanProducts.map((product) => (
+        {visibleProducts.map((product) => (
           <div
             key={product.id}
             className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs ${

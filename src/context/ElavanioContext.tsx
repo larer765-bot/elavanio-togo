@@ -49,7 +49,6 @@ interface ElavanioContextValue {
   effectivePermissions: Record<ModuleKey, ActionKey[]>;
   can: (moduleKey: ModuleKey, action?: ActionKey) => boolean;
   switchCurrentEmployee: (employeeId: string) => void;
-  login: (matricule: string, pass: string) => boolean;
   logout: () => void;
   upsertEmployee: (employee: Employee, isNew: boolean) => void;
   updateEmployeeAccess: (
@@ -211,26 +210,6 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
         currentEmployeeId: employeeId,
       };
     });
-  }, []);
-
-  const login = useCallback((matricule: string, pass: string) => {
-    let success = false;
-    setState((prev) => {
-      const target = prev.employees.find(
-        (e) => (e.matricule.toLowerCase() === matricule.toLowerCase() || e.email?.toLowerCase() === matricule.toLowerCase()) && e.status === 'ACTIF'
-      );
-      // Pour la démo, si aucun mot de passe n'est configuré ou si le mot de passe correspond à 'password' ou 'admin123'
-      if (target) {
-        success = true;
-        return {
-          ...prev,
-          isAuthenticated: true,
-          currentEmployeeId: target.id,
-        };
-      }
-      return prev;
-    });
-    return success;
   }, []);
 
   const logout = useCallback(() => {
@@ -739,7 +718,6 @@ export function ElavanioProvider({ children }: { children: React.ReactNode }) {
     effectivePermissions,
     can,
     switchCurrentEmployee,
-    login,
     logout,
     upsertEmployee,
     updateEmployeeAccess,
