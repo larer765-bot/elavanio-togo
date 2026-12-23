@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -31,7 +32,8 @@ export default function Tontine() {
     const err = p.error || c.error || d.error || col.error;
     if (err) return setMsg(`Lecture impossible : ${err.message}`);
     setMe(p.data ?? undefined);
-    setClients((c.data ?? []) as Client[]);
+    const only = new URLSearchParams(window.location.search).get('client');
+    setClients(((c.data ?? []) as Client[]).filter((x) => !only || x.id === only));
     setPoints((d.data ?? []) as Point[]);
     const sums: Record<string, number> = {};
     for (const x of col.data ?? []) sums[x.client_id] = (sums[x.client_id] ?? 0) + x.amount_fcfa;
@@ -56,6 +58,7 @@ export default function Tontine() {
 
   return (
     <main className="mx-auto max-w-md space-y-3 bg-slate-100 p-3 pb-10 text-slate-900">
+      <Link href="/" className="font-bold text-[#0F2757]">← Accueil</Link>
       <h1 className="text-xl font-bold">Tontine du jour</h1>
       {msg && <p role="status" className="sticky top-0 rounded-lg bg-amber-100 p-3 text-sm">{msg}</p>}
 
