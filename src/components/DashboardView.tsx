@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -30,6 +31,12 @@ const SEGMENT_COLORS: Record<string, string> = {
 
 export function DashboardView({ onNavigate }: DashboardViewProps) {
   const { state, currentUser, can } = useElavanio();
+
+  const [clientCount, setClientCount] = useState<number | null>(null);
+  useEffect(() => {
+    createClient().from('clients').select('id', { count: 'exact', head: true })
+      .then(({ count }) => setClientCount(count));
+  }, []);
 
   const activeEmployees = state.employees.filter((e) => e.status === 'ACTIF');
   const resignedEmployees = state.employees.filter((e) => e.status === 'DEMISSIONNAIRE');
@@ -112,18 +119,20 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
 
       {/* KPIs principaux */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div role="button" tabIndex={0} onClick={() => onNavigate('clients')}
+          onKeyDown={(e) => e.key === 'Enter' && onNavigate('clients')}
+          className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Clients actifs
+              Clients enregistrés
             </span>
             <span className="rounded-lg bg-sky-50 p-2 text-sky-700">
               <Users className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-3 text-2xl font-bold text-[#0F2757]">{state.clients.length}</p>
+          <p className="mt-3 text-2xl font-bold text-[#0F2757]">{clientCount ?? '…'}</p>
           <p className="mt-1 text-xs text-slate-500">
-            Répartis sur {state.zones.filter((z) => z.active).length} zones terrain
+            Voir tous les dossiers →
           </p>
         </div>
 

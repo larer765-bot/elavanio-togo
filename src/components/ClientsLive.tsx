@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2, ShieldAlert, UserPlus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { ClientDossier } from '@/components/ClientDossier';
 
 type IdType = 'ANID' | 'CNI' | 'ELECTEUR' | 'PASSEPORT';
 const ID_LABELS: Record<IdType, string> = {
@@ -31,6 +32,9 @@ export function ClientsLive() {
   const [f, setF] = useState({ full_name: '', phone: '', id_type: 'CNI' as IdType, id_number: '', referrer: '' });
   const [photo, setPhoto] = useState<File | null>(null);
 
+  const [face, setFace] = useState<File | null>(null);
+  const [signature, setSignature] = useState<File | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -59,18 +63,27 @@ export function ClientsLive() {
     setError('');
     if (!me?.agency_id) return setError("Votre compte n'est rattaché à aucune agence. Demandez à la Direction.");
     if (!photo) return setError("La photo de la pièce d'identité est obligatoire pour tous les clients, y compris parrainés.");
-    if (photo.size > MAX_PHOTO) return setError('Photo trop lourde (2 Mo maximum). Reprenez-la en qualité réduite.');
+    if (!face || !signature) return setError('La photo du client et la signature sont obligatoires.');
+    if ([photo, face, signature].some((x) => x.size > MAX_PHOTO)) return setError('Photo trop lourde (2 Mo maximum). Reprenez-la en qualité réduite.');
     setSaving(true);
     const sb = createClient();
     const id = crypto.randomUUID();
     const path = `${me.agency_id}/${id}/piece.${photo.type === 'image/png' ? 'png' : photo.type === 'image/webp' ? 'webp' : 'jpg'}`;
     const up = await sb.storage.from('kyc').upload(path, photo, { contentType: photo.type });
     if (up.error) { setSaving(false); return setError("Envoi de la photo impossible. Vérifiez votre réseau et vos droits."); }
+    const extra: string[] = [];
+    for (const [name, file] of [['photo', face], ['signature', signature]] as const) {
+      const p = `${me.agency_id}/${id}/${name}.${file.type.split('/')[1]}`;
+      const r = await sb.storage.from('kyc').upload(p, file, { contentType: file.type });
+      if (r.error) { setSaving(false); return setError('Envoi des photos impossible. Vérifiez votre réseau.'); }
+      extra.push(p);
+    }
     const ins = await sb.from('clients').insert({
       id, full_name: f.full_name.trim(), phone: f.phone.trim() || null,
       agency_id: me.agency_id, assigned_agent_id: me.id,
       id_type: f.id_type, id_number: f.id_number.trim(),
       referrer_client_id: f.referrer || null, id_photo_path: path,
+      photo_path: extra[0], signature_path: extra[1],
     });
     setSaving(false);
     if (ins.error) {
@@ -81,11 +94,13 @@ export function ClientsLive() {
       );
     }
     setF({ full_name: '', phone: '', id_type: 'CNI', id_number: '', referrer: '' });
-    setPhoto(null); setOpen(false); setLoading(true); setVersion((v) => v + 1);
+    setPhoto(null); setFace(null); setSignature(null); setOpen(false); setLoading(true); setVersion((v) => v + 1);
   }
 
   const input = 'mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-[#0F2757] focus:outline-none focus:ring-1 focus:ring-[#0F2757]';
   const label = 'block text-[11px] font-semibold uppercase tracking-wider text-slate-600';
+
+  if (selected) return <ClientDossier id={selected} onClose={() => setSelected(null)} />;
 
   return (
     <div className="space-y-5">
@@ -126,6 +141,12 @@ export function ClientsLive() {
           <label className={label}>Photo de la pièce (2 Mo max)
             <input required type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
               className={input} onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} /></label>
+          <label className={label}>Photo du client
+            <input required type="file" accept="image/jpeg,image/png,image/webp" capture="user"
+              className={input} onChange={(e) => setFace(e.target.files?.[0] ?? null)} /></label>
+          <label className={label}>Photo de la signature
+            <input required type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
+              className={input} onChange={(e) => setSignature(e.target.files?.[0] ?? null)} /></label>
           <div className="sm:col-span-2">
             <button type="submit" disabled={saving}
               className="flex items-center gap-2 rounded-xl bg-[#f5a524] px-5 py-2.5 text-xs font-bold text-[#0F2757] transition hover:brightness-95 disabled:opacity-60">
@@ -146,7 +167,7 @@ export function ClientsLive() {
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-slate-100">
                 <td className="p-3 font-mono text-[11px]">{r.code}</td>
-                <td className="p-3 font-semibold text-slate-800">{r.full_name}{r.referrer_client_id && <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700">parrainé</span>}</td>
+                <td className="p-3 font-semibold text-slate-800"><button type="button" onClick={() => setSelected(r.id)} className="text-left font-semibold text-[#0F2757] underline">{r.full_name}</button>{r.referrer_client_id && <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700">parrainé</span>}</td>
                 <td className="p-3">{ID_LABELS[r.id_type]} · {r.id_number}</td>
                 <td className="p-3">{new Date(r.member_since).toLocaleDateString('fr-FR')}</td>
                 <td className="p-3">{r.status}</td>
