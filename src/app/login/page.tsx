@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Landmark, Loader2, ShieldAlert } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -9,6 +9,32 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Retour de Google refusé (compte non invité ou connexion annulée).
+  const denied = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get('error') === 'denied',
+    () => false,
+  );
+  const message =
+    error || (denied ? 'Accès refusé. Seuls les comptes invités par la Direction peuvent entrer.' : '');
+
+  async function onGoogle() {
+    setLoading(true);
+    setError('');
+    const { error: err } = await createClient().auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+        // Toujours demander quel compte utiliser (téléphones partagés).
+        queryParams: { prompt: 'select_account' },
+      },
+    });
+    if (err) {
+      setLoading(false);
+      setError('Connexion Google impossible. Vérifiez votre réseau et réessayez.');
+    }
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -64,10 +90,10 @@ export default function LoginPage() {
             Votre compte est créé par la Direction Générale.
           </p>
 
-          {error && (
+          {message && (
             <div role="alert" className="mt-5 flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+              <span>{message}</span>
             </div>
           )}
 
@@ -86,6 +112,11 @@ export default function LoginPage() {
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2757] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#163156] disabled:opacity-60">
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading ? 'Connexion…' : 'Se connecter'}
+          </button>
+
+          <button type="button" onClick={onGoogle} disabled={loading}
+            className="mt-3 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-[#0F2757] transition hover:bg-slate-50 disabled:opacity-60">
+            Continuer avec Google
           </button>
         </form>
       </section>
