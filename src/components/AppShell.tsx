@@ -18,7 +18,6 @@ import {
   LogOut,
   MapPin,
   Menu,
-  RotateCcw,
   Settings,
   Shield,
   ShieldCheck,
@@ -67,25 +66,25 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'clients', moduleKey: 'clients', label: 'Clients & KYC', icon: Users },
       { key: 'savings', moduleKey: 'savings', label: 'Tontine & Épargne', icon: Wallet },
-      { key: 'products', moduleKey: 'products', label: 'Produits de crédit', icon: Landmark },
-      { key: 'special_credit', moduleKey: 'products', label: 'Crédit spécial', icon: BookOpenCheck, badge: 'Nouveau' },
-      { key: 'loans', moduleKey: 'loans', label: 'Octroi de crédit', icon: Coins },
+      { key: 'products', moduleKey: 'products', label: 'Produits de crédit', icon: Landmark, badge: 'Bientôt' },
+      { key: 'special_credit', moduleKey: 'products', label: 'Crédit spécial', icon: BookOpenCheck, badge: 'Bientôt' },
+      { key: 'loans', moduleKey: 'loans', label: 'Octroi de crédit', icon: Coins, badge: 'Bientôt' },
     ],
   },
   {
     heading: 'Administration',
     items: [
-      { key: 'organization', moduleKey: 'organization', label: 'Zones & agences', icon: Building2 },
-      { key: 'hr', moduleKey: 'hr', label: 'Employés', icon: Users },
-      { key: 'permissions', moduleKey: 'permissions', label: 'Profils & permissions', icon: ShieldCheck },
-      { key: 'validation_policies', moduleKey: 'validation_policies', label: 'Politiques de validation', icon: ClipboardCheck },
+      { key: 'organization', moduleKey: 'organization', label: 'Zones & agences', icon: Building2, badge: 'Bientôt' },
+      { key: 'hr', moduleKey: 'hr', label: 'Employés', icon: Users, badge: 'Bientôt' },
+      { key: 'permissions', moduleKey: 'permissions', label: 'Profils & permissions', icon: ShieldCheck, badge: 'Bientôt' },
+      { key: 'validation_policies', moduleKey: 'validation_policies', label: 'Politiques de validation', icon: ClipboardCheck, badge: 'Bientôt' },
     ],
   },
   {
     heading: 'Système',
     items: [
-      { key: 'logs', moduleKey: 'logs', label: "Journal d'audit", icon: FileText },
-      { key: 'settings', moduleKey: 'settings', label: 'Paramétrage', icon: Settings },
+      { key: 'logs', moduleKey: 'logs', label: "Journal d'audit", icon: FileText, badge: 'Bientôt' },
+      { key: 'settings', moduleKey: 'settings', label: 'Paramétrage', icon: Settings, badge: 'Bientôt' },
     ],
   },
 ];
@@ -140,10 +139,9 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
   const [notifOpen, setNotifOpen] = useState(false);
   const { profile, notifications } = useSupabaseData();
 
-  const can = (_key: ModuleKey, _action: any) => true;
+  const can = (key: ModuleKey, _action: string) => !(key === 'clients' && profile?.role_code === 'CAISSIER');
   const markNotificationRead = (_id: string) => {};
   const markAllNotificationsRead = () => {};
-  const resetDemoData = () => {};
 
   const currentUser = profile;
   const currentRole = profile?.roles;
@@ -459,29 +457,12 @@ export function AppShell({ activeNav, onSelectNav, children }: AppShellProps) {
               )}
             </div>
 
-            {/* Reset demo (Hidden in production) */}
-            {process.env.NODE_ENV === 'development' && (
-              <button
-                type="button"
-                onClick={resetDemoData}
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                title="Réinitialiser les données"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">Démo</span>
-              </button>
-            )}
           </div>
         </header>
 
         {/* Page Body */}
         <main className="flex-1 p-4 lg:p-6">{children}</main>
 
-        {/* Footer */}
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-6 py-3 text-xs text-slate-500">
-          <span>ELAVANIO TOGO — Socle Modulaire v1 (Stockage local prêt pour PostgreSQL / Supabase)</span>
-          <span>Connecteurs prêts : Moov Money · Mixx by Yas · SMS / WhatsApp</span>
-        </footer>
       </div>
     </div>
   );
