@@ -57,9 +57,8 @@ export default function Tontine() {
   }
 
   return (
-    <main className="mx-auto max-w-md space-y-3 bg-slate-100 p-3 pb-10 text-slate-900">
+    <main className="mx-auto max-w-md space-y-3 text-slate-900 md:max-w-3xl">
       <Link href="/" className="font-bold text-[#0F2757]">← Accueil</Link>
-      <h1 className="text-xl font-bold">Tontine du jour</h1>
       {msg && <p role="status" className="sticky top-0 rounded-lg bg-amber-100 p-3 text-sm">{msg}</p>}
 
       {points.map((p) => (
@@ -84,7 +83,7 @@ export default function Tontine() {
         </section>
       ))}
 
-      {clients.map((c) => {
+      {(me?.role_code === 'CAISSIER' ? [] : clients).map((c) => {
         const plan = [...c.tontine_plans].sort((a, b) => b.start_date.localeCompare(a.start_date))[0];
         const mine = c.assigned_agent_id === me?.id;
         return (
