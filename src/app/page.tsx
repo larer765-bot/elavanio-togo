@@ -1,130 +1,118 @@
 'use client';
-import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 
-type Client = { id: string; full_name: string; assigned_agent_id: string; tontine_plans: { mise_fcfa: number; start_date: string }[] };
-type Point = { agent_id: string; agent: string; attendu: number; especes: number; mobile: number; non_cotise: number; remis: number | null; ecart: number | null };
-const f = (n: number) => `${n.toLocaleString('fr-FR')} F`;
-const box = 'rounded-xl border border-slate-200 bg-white p-4 text-slate-900';
-const input = 'w-full rounded-lg border border-slate-300 p-3';
-const button = 'w-full rounded-lg bg-[#0F2757] p-3 font-bold text-white disabled:opacity-50';
+import React, { useState } from 'react';
+import { Lock } from 'lucide-react';
+import { AppShell, type NavSectionKey } from '@/components/AppShell';
+import { ClientsLive } from '@/components/ClientsLive';
+import { DashboardView } from '@/components/DashboardView';
+import { EmployeesView } from '@/components/EmployeesView';
+import { LoanProductsView } from '@/components/LoanProductsView';
+import {
+  LoansView,
+  LogsView,
+  SettingsConnectorsView,
+  ValidationPoliciesView,
+  ZonesView,
+} from '@/components/OperationalViews';
+import { PermissionsView } from '@/components/PermissionsView';
+import Tontine from './tontine/page';
+import { useElavanio } from '@/context/ElavanioContext';
+import type { ModuleKey } from '@/types/elavanio';
 
-export default function Tontine() {
-  const [me, setMe] = useState<{ id: string; role_code: string }>();
-  const [clients, setClients] = useState<Client[]>([]);
-  const [points, setPoints] = useState<Point[]>([]);
-  const [paid, setPaid] = useState<Record<string, number>>({});
-  const [msg, setMsg] = useState('Chargement…');
-  const [busy, setBusy] = useState(false);
+const NAV_TO_MODULE: Record<NavSectionKey, ModuleKey> = {
+  dashboard: 'dashboard',
+  clients: 'clients',
+  savings: 'savings',
+  products: 'products',
+  special_credit: 'products',
+  loans: 'loans',
+  organization: 'organization',
+  hr: 'hr',
+  permissions: 'permissions',
+  validation_policies: 'validation_policies',
+  logs: 'logs',
+  settings: 'settings',
+};
 
-  const load = useCallback(async () => {
-    const sb = createClient();
-    const { data: u } = await sb.auth.getUser();
-    if (!u.user) return;
-    const today = new Date().toISOString().slice(0, 10); // Togo = UTC
-    const [p, c, d, col] = await Promise.all([
-      sb.from('profiles').select('id, role_code').eq('id', u.user.id).single(),
-      sb.from('clients').select('id, full_name, assigned_agent_id, tontine_plans(mise_fcfa, start_date)').order('full_name'),
-      sb.rpc('t_day_point'),
-      sb.from('tontine_collections').select('client_id, amount_fcfa').eq('day', today).is('cancelled_by', null),
-    ]);
-    const err = p.error || c.error || d.error || col.error;
-    if (err) return setMsg(`Lecture impossible : ${err.message}`);
-    setMe(p.data ?? undefined);
-    const only = new URLSearchParams(window.location.search).get('client');
-    setClients(((c.data ?? []) as Client[]).filter((x) => !only || x.id === only));
-    setPoints((d.data ?? []) as Point[]);
-    const sums: Record<string, number> = {};
-    for (const x of col.data ?? []) sums[x.client_id] = (sums[x.client_id] ?? 0) + x.amount_fcfa;
-    setPaid(sums);
-    setMsg('');
-  }, []);
+export default function HomePage() {
+  const { hydrated, can } = useElavanio();
+  const [activeNav, setActiveNav] = useState<NavSectionKey>('dashboard');
+  const [permTargetEmployeeId, setPermTargetEmployeeId] = useState<string | null>(null);
 
-  useEffect(() => {
-    const t = setTimeout(load, 0);
-    return () => clearTimeout(t);
-  }, [load]);
-
-  async function call(fn: string, args: object) {
-    setBusy(true);
-    const { error } = await createClient().rpc(fn, args);
-    setBusy(false);
-    if (error) { setMsg(`Non enregistré : ${error.message}`); return false; }
-    await load();
-    setMsg('Enregistré ✔');
-    return true;
+  if (!hydrated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f4f5]">
+        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-4 text-sm font-semibold text-[#0F2757] shadow-xs">
+          Chargement de la plateforme ELAVANIO TOGO...
+        </div>
+      </div>
+    );
   }
 
+  const effectiveNav: NavSectionKey = can(NAV_TO_MODULE[activeNav], 'view')
+    ? activeNav
+    : 'dashboard';
+  const requiredModule = NAV_TO_MODULE[effectiveNav];
+  const isAllowed = can(requiredModule, 'view');
+
+  const handleOpenPermissionsForEmployee = (employeeId: string) => {
+    setPermTargetEmployeeId(employeeId);
+    setActiveNav('permissions');
+  };
+
   return (
-    <main className="mx-auto max-w-md space-y-3 bg-slate-100 p-3 pb-10 text-slate-900">
-      <Link href="/" className="font-bold text-[#0F2757]">← Accueil</Link>
-      <h1 className="text-xl font-bold">Tontine du jour</h1>
-      {msg && <p role="status" className="sticky top-0 rounded-lg bg-amber-100 p-3 text-sm">{msg}</p>}
-
-      {points.map((p) => (
-        <section key={p.agent_id} className={box}>
-          <b>{p.agent}</b>
-          <p className="text-sm">Attendu {f(p.attendu)} · Non cotisé {f(p.non_cotise)}</p>
-          <p className="text-sm">Espèces {f(p.especes)} · Mobile money {f(p.mobile)}</p>
-          {p.remis !== null ? (
-            <p className="font-bold">Remis {f(p.remis)} · Écart {f(p.ecart ?? 0)}</p>
-          ) : me && me.id !== p.agent_id && ['DG', 'CAISSIER'].includes(me.role_code) && (
-            <form className="mt-2 space-y-2" onSubmit={(e) => {
-              e.preventDefault();
-              const d = new FormData(e.currentTarget);
-              if (confirm('Clôturer cette caisse ? Action définitive.'))
-                call('t_remit', { p_agent: p.agent_id, p_received: Number(d.get('recu')), p_reason: d.get('motif') });
-            }}>
-              <input name="recu" type="number" min="0" required placeholder="Espèces comptées" className={input} />
-              <input name="motif" placeholder="Motif si écart" className={input} />
-              <button disabled={busy} className={button}>Valider la remise</button>
-            </form>
-          )}
-        </section>
-      ))}
-
-      {clients.map((c) => {
-        const plan = [...c.tontine_plans].sort((a, b) => b.start_date.localeCompare(a.start_date))[0];
-        const mine = c.assigned_agent_id === me?.id;
-        return (
-          <section key={c.id} className={box}>
-            <b>{c.full_name}</b>
-            <p className="text-sm">{plan ? `Mise ${f(plan.mise_fcfa)} · Payé ${f(paid[c.id] ?? 0)}` : 'Mise non définie'}</p>
-            {me?.role_code === 'DG' && (
-              <form className="mt-2 flex gap-2" onSubmit={(e) => {
-                e.preventDefault();
-                const d = new FormData(e.currentTarget);
-                call('t_set_plan', { p_client: c.id, p_mise: Number(d.get('mise')), p_freq: d.get('freq') });
-              }}>
-                <input name="mise" type="number" min="1" required placeholder="Mise" className={input} />
-                <select name="freq" className="rounded-lg border"><option value="JOUR">Jour</option><option value="SEMAINE">Semaine</option></select>
-                <button disabled={busy} className="rounded-lg border px-3">OK</button>
-              </form>
+    <AppShell
+      activeNav={effectiveNav}
+      onSelectNav={(nav) => {
+        if (nav !== 'permissions') {
+          setPermTargetEmployeeId(null);
+        }
+        setActiveNav(nav);
+      }}
+    >
+      {!isAllowed ? (
+        <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
+          <Lock className="mx-auto h-8 w-8 text-rose-500" />
+          <h2 className="mt-3 text-base font-bold text-[#0F2757]">Accès non autorisé</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Votre profil actuel ne dispose pas de la permission pour consulter ce module.
+          </p>
+          <button
+            type="button"
+            onClick={() => setActiveNav('dashboard')}
+            className="mt-4 rounded-xl bg-[#163156] px-4 py-2 text-xs font-semibold text-white"
+          >
+            Retour au Tableau de bord
+          </button>
+        </div>
+      ) : (
+        <>
+          <div key={effectiveNav} className="view-enter">
+            {effectiveNav === 'dashboard' && <DashboardView onNavigate={setActiveNav} />}
+            {effectiveNav === 'clients' && <ClientsLive />}
+            {effectiveNav === 'savings' && <Tontine />}
+            {effectiveNav === 'products' && <LoanProductsView />}
+            {effectiveNav === 'special_credit' && <LoanProductsView onlySpecial />}
+            {effectiveNav === 'loans' && <LoansView />}
+            {effectiveNav === 'organization' && <ZonesView />}
+            {effectiveNav === 'hr' && (
+              <EmployeesView
+                onOpenPermissionsForEmployee={handleOpenPermissionsForEmployee}
+                onNavigate={setActiveNav}
+              />
             )}
-            {mine && plan && (
-              <form className="mt-2 space-y-2" onSubmit={async (e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const d = new FormData(form);
-                const n = Number(d.get('mises'));
-                // Le même identifiant est réutilisé si le réseau coupe : pas de doublon.
-                form.dataset.id ||= crypto.randomUUID();
-                if (confirm(`Encaisser ${f(n * plan.mise_fcfa)} pour ${c.full_name} ?`) &&
-                  await call('t_collect', { p_id: form.dataset.id, p_client: c.id, p_mises: n, p_method: d.get('mode'), p_ref: d.get('ref') })) {
-                  delete form.dataset.id;
-                  form.reset();
-                }
-              }}>
-                <input name="mises" type="number" min="1" max="100" defaultValue="1" required aria-label="Nombre de mises" className={input} />
-                <select name="mode" className={input}><option value="ESPECES">Espèces</option><option value="FLOOZ">Flooz</option><option value="MIXX">Mixx by Yas</option></select>
-                <input name="ref" placeholder="Référence (mobile money)" className={input} />
-                <button disabled={busy} className={button}>Encaisser</button>
-              </form>
+            {effectiveNav === 'permissions' && (
+              <PermissionsView
+                key={permTargetEmployeeId ?? 'default'}
+                initialEmployeeId={permTargetEmployeeId}
+              />
             )}
-          </section>
-        );
-      })}
-    </main>
+            {effectiveNav === 'validation_policies' && <ValidationPoliciesView />}
+            {effectiveNav === 'logs' && <LogsView />}
+            {effectiveNav === 'settings' && <SettingsConnectorsView />}
+          </div>
+        </>
+      )}
+    </AppShell>
   );
 }
